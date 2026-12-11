@@ -1,0 +1,21 @@
+[
+  { "id": "new-years-eve", "name": "Midnight Gold", "category": "holidays", "file": "backdrop-new-years-eve.jpg" },
+  { "id": "lunar-new-year", "name": "Lunar New Year Lanterns", "category": "holidays", "file": "backdrop-lunar-new-year.jpg" },
+  { "id": "valentines-hearts", "name": "Valentine Hearts", "category": "holidays", "file": "backdrop-valentines-hearts.jpg" },
+  { "id": "st-patricks", "name": "Lucky Shamrocks", "category": "holidays", "file": "backdrop-st-patricks.jpg" },
+  { "id": "easter-spring", "name": "Spring Easter", "category": "holidays", "file": "backdrop-easter-spring.jpg" },
+  { "id": "fourth-of-july", "name": "Stars & Stripes", "category": "holidays", "file": "backdrop-fourth-of-july.jpg" },
+  { "id": "halloween-night", "name": "Halloween Night", "category": "holidays", "file": "backdrop-halloween-night.jpg" },
+  { "id": "diwali-lights", "name": "Diwali Lights", "category": "holidays", "file": "backdrop-diwali-lights.jpg" },
+  { "id": "thanksgiving-autumn", "name": "Autumn Harvest", "category": "holidays", "file": "backdrop-thanksgiving-autumn.jpg" },
+  { "id": "hanukkah-lights", "name": "Hanukkah Lights", "category": "holidays", "file": "backdrop-hanukkah-lights.jpg" },
+  { "id": "christmas-snow", "name": "Snowy Christmas", "category": "holidays", "file": "backdrop-christmas-snow.jpg" },
+  { "id": "winter-snowflakes", "name": "Winter Wonderland", "category": "holidays", "file": "backdrop-winter-snowflakes.jpg" },
+  { "id": "birthday-balloons", "name": "Birthday Balloons", "category": "birthday", "file": "backdrop-birthday-balloons.jpg" },
+  { "id": "birthday-confetti", "name": "Confetti Party", "category": "birthday", "file": "backdrop-birthday-confetti.jpg" },
+  { "id": "birthday-rainbow", "name": "Rainbow Stars", "category": "birthday", "file": "backdrop-birthday-rainbow.jpg" },
+  { "id": "birthday-winter-lodge", "name": "Winter Lodge", "category": "birthday", "file": "backdrop-birthday-winter-lodge.jpg" },
+  { "id": "anniversary-gold", "name": "Golden Bokeh", "category": "anniversary", "file": "backdrop-anniversary-gold.jpg" },
+  { "id": "anniversary-roses", "name": "Red Roses", "category": "anniversary", "file": "backdrop-anniversary-roses.jpg" },
+  { "id": "anniversary-silver", "name": "Silver Elegance", "category": "anniversary", "file": "backdrop-anniversary-silver.jpg" }
+]
