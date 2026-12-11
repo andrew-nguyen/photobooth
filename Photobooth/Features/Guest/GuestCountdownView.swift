@@ -2,17 +2,37 @@ import SwiftUI
 
 /// Countdown content, drawn over the live preview: "Photo i of N" and, directly beneath it, a
 /// large number that drops in on every tick. Both sit in the top band of the screen so the
-/// centre and lower two-thirds of the preview (where the guests' faces are) stay unobstructed.
+/// centre of the preview (where the guests' faces are) stays unobstructed. Cancel sits at the
+/// bottom edge.
 struct GuestCountdownView: View {
     let shot: Int
     let total: Int
     let secondsRemaining: Int
+    let onCancel: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var numberSize = GuestStyle.TypeScale.countdownNumber
     @ScaledMetric(relativeTo: .title) private var titleSize = GuestStyle.TypeScale.title
+    @ScaledMetric(relativeTo: .title) private var buttonSize = GuestStyle.TypeScale.button
 
     var body: some View {
+        VStack(spacing: GuestStyle.Layout.itemSpacing) {
+            progress
+            Spacer(minLength: 0)
+            Button(action: onCancel) {
+                Label(GuestCopy.cancelShootButton, systemImage: "xmark")
+                    .font(.guest(buttonSize, weight: .bold))
+            }
+            .buttonStyle(GuestSecondaryButtonStyle())
+            .accessibilityHint(GuestCopy.cancelShootHint)
+        }
+        .padding(.top, GuestStyle.Layout.reservedCorner)
+        .padding(.horizontal, GuestStyle.Layout.screenPadding)
+        .padding(.bottom, GuestStyle.Layout.screenPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var progress: some View {
         VStack(spacing: GuestStyle.Layout.itemSpacing) {
             Text(GuestCopy.photoProgress(shot: shot, total: total))
                 .font(.guest(titleSize, weight: .heavy))
@@ -22,11 +42,7 @@ struct GuestCountdownView: View {
                 .padding(.horizontal, GuestStyle.Layout.itemSpacing)
                 .guestPanel()
             number
-            Spacer(minLength: 0)
         }
-        .padding(.top, GuestStyle.Layout.reservedCorner)
-        .padding(.horizontal, GuestStyle.Layout.screenPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(GuestCopy.countdownAccessibility(seconds: secondsRemaining, shot: shot, total: total))
         .accessibilityAddTraits(.updatesFrequently)
@@ -66,7 +82,7 @@ private struct CountdownPreview: View {
     var body: some View {
         ZStack {
             GuestBackground()
-            GuestCountdownView(shot: 1, total: 3, secondsRemaining: seconds)
+            GuestCountdownView(shot: 1, total: 3, secondsRemaining: seconds, onCancel: {})
         }
         .task {
             while !Task.isCancelled {

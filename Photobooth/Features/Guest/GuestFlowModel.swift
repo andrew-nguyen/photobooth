@@ -75,6 +75,19 @@ final class GuestFlowModel {
         runCaptureSequence()
     }
 
+    /// Whether the shoot can be cancelled now: only while a countdown is on screen.
+    var canCancelShoot: Bool {
+        if case .countdown = state { return true }
+        return false
+    }
+
+    /// Countdown → the start screen. Photos already taken this turn are discarded; nothing is saved.
+    func cancelShoot() {
+        guard canCancelShoot else { return }
+        AppLog.guest.info("Shoot cancelled")
+        reset()
+    }
+
     /// Review or the strip carousel → a fresh countdown for the whole set. Allowed once per turn.
     /// A set left on the carousel still gets its strip saved, on the default background.
     func retake() {

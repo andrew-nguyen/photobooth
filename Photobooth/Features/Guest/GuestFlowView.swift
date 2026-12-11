@@ -79,7 +79,7 @@ struct GuestFlowView: View {
                 cameraProblem: camera?.health.problemMessage, isStartEnabled: model.isCameraReady,
                 onStart: { model.start() })
         case let .countdown(shot, total, secondsRemaining):
-            GuestCountdownView(shot: shot, total: total, secondsRemaining: secondsRemaining)
+            GuestCountdownView(shot: shot, total: total, secondsRemaining: secondsRemaining, onCancel: { model.cancelShoot() })
         case let .captured(shot, total, photo):
             GuestCapturedView(photo: photo, shot: shot, total: total)
         case .composing:

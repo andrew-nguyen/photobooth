@@ -62,6 +62,8 @@ enum GuestCopy {
     static let sendTitle = "Where should we send it?"
     static let sendSubmit = "Send"
     static let sendSubmitHint = "Opens a message with your photo strip attached"
+    static let cancelShootButton = "Cancel"
+    static let cancelShootHint = "Stops the photos and goes back to the start. Nothing is saved."
     static let skipButton = "Skip"
     static let skipHint = "Finishes without sending. Your photos are still kept for the host."
     static let contactChoiceLabel = "Send by"
