@@ -7,6 +7,8 @@ struct StripPreviewView: View {
     let backdropURL: URL?
     let composer: any StripComposing
     var loader: BackdropThumbnailLoader = .stripBackgrounds
+    /// Long side of the rendered image, in pixels.
+    var maxPixelSize: CGFloat = Constants.Setup.stripPreviewMaxPixelSize
 
     @State private var image: UIImage?
 
@@ -37,8 +39,9 @@ struct StripPreviewView: View {
         let thumbnail = await loader.thumbnail(id: input.backdropID, url: backdropURL)
         let input = input
         let composer = composer
+        let maxPixelSize = maxPixelSize
         let rendered = await Task.detached(priority: .userInitiated) {
-            StripPreviewRenderer.render(input, background: thumbnail, composer: composer)
+            StripPreviewRenderer.render(input, background: thumbnail, composer: composer, maxPixelSize: maxPixelSize)
         }.value
         guard !Task.isCancelled else { return }
         image = rendered

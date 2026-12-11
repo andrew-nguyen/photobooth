@@ -77,6 +77,8 @@ enum Constants {
         static let stripPreviewDebounce: Duration = .milliseconds(300)
         /// Long side of the downscaled strip preview image, in pixels.
         static let stripPreviewMaxPixelSize: CGFloat = 1400
+        /// Long side of the strip preview when it is opened full screen, sharp enough to read the caption.
+        static let stripZoomMaxPixelSize: CGFloat = 2800
         /// Long side of backdrop thumbnails and placeholder frames, in pixels.
         static let thumbnailMaxPixelSize = 480
         static let thumbnailCacheCountLimit = 80

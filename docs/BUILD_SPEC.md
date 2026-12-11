@@ -149,7 +149,7 @@ With more than one session background: `… → composing → choosing (strip ca
     **Import** tile (`PhotosPicker`, no permission prompt); long-press a custom background to delete it.
   - The grid is **multi-select**: tapping a tile adds it to or removes it from the set guests pick from. Chosen
     tiles show their number in tap order; number 1 is the default. The last one can't be removed.
-  - Top band: the plain live camera preview (exactly what guests see), and a **strip preview** in the real layout on the default background with the title, date and font.
+  - Top band: the plain live camera preview (exactly what guests see), and a **strip preview** in the real layout on the default background with the title, date and font. Tapping the strip preview opens it full screen (tap or Done to close).
   - **Recent sessions** menu: load a past setup to tweak.
   - **Start Session**: validates, checks camera + Photos permissions and explains plainly what is missing (with an Open Settings button), saves the session, then shows a one-time reminder: "Triple-click the top button to start Guided Access."
   - **Change PIN** and **End Session** in a small settings menu.

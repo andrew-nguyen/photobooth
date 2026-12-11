@@ -371,6 +371,16 @@ struct AdminStripPreviewTests {
         #expect(pixels.height > 1000, "sharp enough for the Setup band")
     }
 
+    @Test func fullScreenRenderIsSharperWithTheSameLayout() throws {
+        let input = StripPreviewInput(eventName: "Gala\nNight", date: .now, photoCount: 3, backdropID: "x")
+        let band = try #require(StripPreviewRenderer.render(input, background: nil, composer: StripComposer())?.cgImage)
+        let zoom = try #require(StripPreviewRenderer.render(
+            input, background: nil, composer: StripComposer(), maxPixelSize: Constants.Setup.stripZoomMaxPixelSize)?.cgImage)
+        #expect(zoom.height > band.height * 3 / 2)
+        #expect(CGFloat(zoom.height) <= Constants.Setup.stripZoomMaxPixelSize + 1)
+        #expect(abs(CGFloat(zoom.width) / CGFloat(zoom.height) - CGFloat(band.width) / CGFloat(band.height)) < 0.01)
+    }
+
     @Test func placeholderFrameIsThreeByFour() {
         let frame = StripPreviewRenderer.placeholderFrame()
         #expect(abs(frame.size.width / frame.size.height - Constants.Compositing.photoAspectRatio) < 0.01)

@@ -8,21 +8,32 @@ struct PreviewBand: View {
     let onAllowCamera: () -> Void
 
     @Environment(AppServices.self) private var services
+    @State private var showsFullStrip = false
 
     var body: some View {
         HStack(alignment: .top, spacing: Constants.Setup.sectionSpacing) {
             livePreview
                 .aspectRatio(Constants.Compositing.photoAspectRatio, contentMode: .fit)
-            StripPreviewView(
-                input: stripInput,
-                backdropURL: services.backdropLibrary.imageURL(for: model.backdropID),
-                composer: services.stripComposer)
-            .frame(maxWidth: .infinity)
+            Button { showsFullStrip = true } label: { stripPreview() }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the strip full screen")
+                .frame(maxWidth: .infinity)
             summary
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(Constants.Setup.cardPadding)
         .background(Color(.secondarySystemBackground))
+        .fullScreenCover(isPresented: $showsFullStrip) {
+            StripZoomView { stripPreview(maxPixelSize: Constants.Setup.stripZoomMaxPixelSize) }
+        }
+    }
+
+    private func stripPreview(maxPixelSize: CGFloat = Constants.Setup.stripPreviewMaxPixelSize) -> StripPreviewView {
+        StripPreviewView(
+            input: stripInput,
+            backdropURL: services.backdropLibrary.imageURL(for: model.backdropID),
+            composer: services.stripComposer,
+            maxPixelSize: maxPixelSize)
     }
 
     private var stripInput: StripPreviewInput {
