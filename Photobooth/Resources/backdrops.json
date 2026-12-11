@@ -17,5 +17,20 @@
   { "id": "birthday-winter-lodge", "name": "Winter Lodge", "category": "birthday", "file": "backdrop-birthday-winter-lodge.jpg" },
   { "id": "anniversary-gold", "name": "Golden Bokeh", "category": "anniversary", "file": "backdrop-anniversary-gold.jpg" },
   { "id": "anniversary-roses", "name": "Red Roses", "category": "anniversary", "file": "backdrop-anniversary-roses.jpg" },
-  { "id": "anniversary-silver", "name": "Silver Elegance", "category": "anniversary", "file": "backdrop-anniversary-silver.jpg" }
+  { "id": "anniversary-silver", "name": "Silver Elegance", "category": "anniversary", "file": "backdrop-anniversary-silver.jpg" },
+  { "id": "rustic-christmas", "name": "Rustic Christmas", "category": "holidays", "file": "backdrop-rustic-christmas.jpg" },
+  { "id": "rustic-thanksgiving", "name": "Rustic Thanksgiving", "category": "holidays", "file": "backdrop-rustic-thanksgiving.jpg" },
+  { "id": "rustic-new-years-eve", "name": "Rustic New Year's Eve", "category": "holidays", "file": "backdrop-rustic-new-years-eve.jpg" },
+  { "id": "rustic-valentines", "name": "Rustic Valentine's Day", "category": "holidays", "file": "backdrop-rustic-valentines.jpg" },
+  { "id": "rustic-lunar-new-year", "name": "Rustic Lunar New Year", "category": "holidays", "file": "backdrop-rustic-lunar-new-year.jpg" },
+  { "id": "rustic-st-patricks", "name": "Rustic St. Patrick's Day", "category": "holidays", "file": "backdrop-rustic-st-patricks.jpg" },
+  { "id": "rustic-easter", "name": "Rustic Easter", "category": "holidays", "file": "backdrop-rustic-easter.jpg" },
+  { "id": "rustic-fourth-of-july", "name": "Rustic Fourth of July", "category": "holidays", "file": "backdrop-rustic-fourth-of-july.jpg" },
+  { "id": "rustic-kids-birthday", "name": "Rustic Kids' Birthday", "category": "birthday", "file": "backdrop-rustic-kids-birthday.jpg" },
+  { "id": "rustic-adults-birthday", "name": "Rustic Birthday", "category": "birthday", "file": "backdrop-rustic-adults-birthday.jpg" },
+  { "id": "rustic-onederful-winter-lodge", "name": "ONEderful Winter Lodge", "category": "birthday", "file": "backdrop-rustic-onederful-winter-lodge.jpg" },
+  { "id": "rustic-fall", "name": "Rustic Fall", "category": "holidays", "file": "backdrop-rustic-fall.jpg" },
+  { "id": "rustic-spring", "name": "Rustic Spring", "category": "holidays", "file": "backdrop-rustic-spring.jpg" },
+  { "id": "rustic-summer", "name": "Rustic Summer", "category": "holidays", "file": "backdrop-rustic-summer.jpg" },
+  { "id": "rustic-winter", "name": "Rustic Winter", "category": "holidays", "file": "backdrop-rustic-winter.jpg" }
 ]
