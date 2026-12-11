@@ -19,6 +19,8 @@ final class SlowThenFailingSaver: PhotoLibrarySaver, @unchecked Sendable {
         guard call == 1 else { throw PhotoLibrarySaverError.accessDenied(.denied) }
         while !released.withLock({ $0 }) { await Task.yield() }
     }
+
+    func save(images: [UIImage], toAlbum albumName: String) async throws {}
 }
 
 /// Records the background each strip was composed on.
@@ -26,7 +28,7 @@ final class RecordingStripComposer: StripComposing, @unchecked Sendable {
     private let backgrounds = OSAllocatedUnfairLock(initialState: [CGSize?]())
     var backgroundSizes: [CGSize?] { backgrounds.withLock { $0 } }
 
-    func compose(photos: [UIImage], eventName: String, date: Date, background: UIImage?) -> UIImage {
+    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, background: UIImage?, scale: CGFloat) -> UIImage {
         backgrounds.withLock { $0.append(background?.size) }
         return FakeStripComposer().compose(photos: photos, eventName: eventName, date: date, background: background)
     }

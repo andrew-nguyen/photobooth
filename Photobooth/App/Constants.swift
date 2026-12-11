@@ -145,19 +145,22 @@ enum Constants {
         static let photoAspectRatio: CGFloat = 3.0 / 4.0
     }
 
-    /// The strip: the session's backdrop aspect-filled across the whole canvas, photos on top, and a
-    /// white footer plate. Margins are generous so the artwork reads as a frame around the photos.
+    /// The strip: the chosen backdrop aspect-filled across the whole canvas, photos on top, and the
+    /// caption (title and date) drawn straight onto the artwork below the last photo. Margins are generous so the artwork reads as a frame around the photos.
     enum Strip {
         static let frameWidth: CGFloat = 840
         static let sideMargin: CGFloat = 170
         /// Taller than the sides: the backdrops have their richest detail at the top.
         static let topMargin: CGFloat = 320
         static let frameSpacing: CGFloat = 90
-        /// Gap between the last photo and the footer plate.
+        /// Gap between the last photo and the caption area.
         static let footerGap: CGFloat = 90
+        /// Height of the caption area for a one-line title.
         static let footerHeight: CGFloat = 300
+        /// Extra caption height (and strip height) for each title line after the first.
+        static let titleLineHeight: CGFloat = 100
+        static let maxTitleLines = 3
         static let bottomMargin: CGFloat = 150
-        static let footerCornerRadius: CGFloat = 40
         static let footerTextInset: CGFloat = 40
         /// White keyline drawn around each photo, outside the photo itself.
         static let keylineWidth: CGFloat = 8
@@ -169,7 +172,28 @@ enum Constants {
         static let eventNameMinFontSize: CGFloat = 44
         static let dateFontSize: CGFloat = 52
         static let footerLineSpacing: CGFloat = 20
+        /// Scale of the strips in the guest carousel (half size keeps a large set of backgrounds in memory).
+        static let previewScale: CGFloat = 0.5
         static let jpegQuality: CGFloat = 0.9
+    }
+
+    /// The caption's look: text in white or near-black (whichever contrasts more with the artwork
+    /// behind it), with an outline and a soft shadow in the opposite tone.
+    enum Caption {
+        /// Near-black text colour (white is the other).
+        static let inkWhite: CGFloat = 0.11
+        /// Relative luminance of the ink, for the contrast comparison.
+        static let inkLuminance = 0.012
+        /// Outline thickness as a percentage of the font size (half of it lies outside the glyph).
+        static let outlinePercent: CGFloat = 11
+        static let outlineOpacity: CGFloat = 0.9
+        static let shadowOpacity: CGFloat = 0.8
+        /// Shadow blur and drop as fractions of the font size.
+        static let shadowBlurRatio: CGFloat = 0.22
+        static let shadowDropRatio: CGFloat = 0.05
+        /// The artwork behind the caption is averaged at this size to pick the text colour.
+        static let toneSampleWidth = 32
+        static let toneSampleHeight = 12
     }
 
     enum Backdrops {

@@ -15,4 +15,24 @@ extension GuestFlowModel {
         reset()
         return true
     }
+
+    /// Starts a loop that calls `checkIdle()` every second. Call when the guest UI appears.
+    /// The loop ends on `stopIdleMonitoring()` or as soon as this model is gone.
+    func startIdleMonitoring() {
+        guard idleTask == nil else { return }
+        let sleep = dependencies.sleep
+        idleTask = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await sleep(Constants.Guest.idleCheckInterval) } catch { return }
+                guard let self else { return }
+                self.checkIdle()
+            }
+        }
+    }
+
+    /// Stops the idle loop. Call when the guest UI disappears (e.g. admin opens).
+    func stopIdleMonitoring() {
+        idleTask?.cancel()
+        idleTask = nil
+    }
 }

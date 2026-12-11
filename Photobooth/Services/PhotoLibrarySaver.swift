@@ -42,6 +42,9 @@ protocol PhotoLibrarySaver: AnyObject, Sendable {
     func requestAccess() async -> PhotoLibraryAccess
     /// Adds every photo and then the strip to the album named exactly `albumName`, creating it if needed.
     func save(_ set: CapturedSet, toAlbum albumName: String) async throws
+    /// Adds `images` to the album named exactly `albumName`, creating it if needed. Used when the
+    /// photos and the strip are saved at different moments.
+    func save(images: [UIImage], toAlbum albumName: String) async throws
 }
 
 /// `PhotoLibrarySaver` using PhotoKit.
@@ -68,12 +71,15 @@ final class PhotosLibrarySaver: PhotoLibrarySaver, @unchecked Sendable {
     }
 
     func save(_ set: CapturedSet, toAlbum albumName: String) async throws {
+        try await save(images: set.photos + [set.strip], toAlbum: albumName)
+    }
+
+    func save(images: [UIImage], toAlbum albumName: String) async throws {
         let access = await requestAccess()
         guard access.canSave else {
             AppLog.photos.error("Save skipped: Photos access \(String(describing: access), privacy: .public)")
             throw PhotoLibrarySaverError.accessDenied(access)
         }
-        let images = set.photos + [set.strip]
         try await queue.run { [self] in try await self.saveSerially(images, toAlbum: albumName) }
     }
 

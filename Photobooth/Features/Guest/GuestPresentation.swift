@@ -9,6 +9,7 @@ enum GuestScreen: Hashable {
     case captured(shot: Int)
     case composing
     case review
+    case choosing
     case send
     case done
 
@@ -19,6 +20,7 @@ enum GuestScreen: Hashable {
         case .captured(let shot, _, _): self = .captured(shot: shot)
         case .composing: self = .composing
         case .review: self = .review
+        case .choosing: self = .choosing
         case .send: self = .send
         case .done: self = .done
         }
@@ -28,7 +30,7 @@ enum GuestScreen: Hashable {
     var showsLivePreview: Bool {
         switch self {
         case .attract, .countdown, .captured: true
-        case .composing, .review, .send, .done: false
+        case .composing, .review, .choosing, .send, .done: false
         }
     }
 }
@@ -42,6 +44,12 @@ enum GuestCopy {
     static let emptyField = "Empty"
     static let composing = "Making your strip…"
     static let reviewTitle = "Looking good!"
+    static let carouselTitle = "Tap the strip you like"
+    static let stripOptionHint = "Picks this strip and moves on to sending it"
+
+    static func stripOption(index: Int, total: Int) -> String {
+        "Photo strip, background \(index) of \(total)"
+    }
     static let sendButton = "Send"
     static let sendHint = "Choose how to get your photo strip"
     static let retakeButton = "Retake"

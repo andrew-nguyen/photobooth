@@ -27,7 +27,8 @@ struct PreviewBand: View {
 
     private var stripInput: StripPreviewInput {
         StripPreviewInput(eventName: model.eventName, date: model.eventDate,
-                          photoCount: model.photoCount, backdropID: model.backdropID)
+                          photoCount: model.photoCount, backdropID: model.backdropID,
+                          font: model.captionFont)
     }
 
     @ViewBuilder private var livePreview: some View {
@@ -65,12 +66,18 @@ struct PreviewBand: View {
         .background(Color.black)
     }
 
+    private var backgroundSummary: String {
+        let count = model.backdropIDs.count
+        guard count > 1 else { return "Strip background: \(model.selectedBackdrop?.name ?? "none")" }
+        return "A choice of \(count) strip backgrounds"
+    }
+
     private var summary: some View {
         VStack(alignment: .leading, spacing: AdminStyle.Spacing.medium) {
             Text("Guests will get")
                 .font(.headline)
                 .foregroundStyle(.secondary)
-            Label("Strip background: \(model.selectedBackdrop?.name ?? "none")", systemImage: "photo")
+            Label(backgroundSummary, systemImage: "photo")
             Label("\(model.photoCount) \(model.photoCount == 1 ? "photo" : "photos") per strip",
                   systemImage: "square.stack")
             Label("\(model.countdownSeconds)-second countdown", systemImage: "timer")

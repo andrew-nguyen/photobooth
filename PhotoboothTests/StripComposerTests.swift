@@ -42,6 +42,14 @@ struct StripLayoutTests {
         }
     }
 
+    @Test(arguments: [(1, 0), (2, 100), (3, 200), (9, 200), (0, 0)])
+    func eachExtraTitleLineMakesTheStripTaller(lines: Int, extra: Int) {
+        let layout = StripLayout(frameCount: 3, titleLineCount: lines)
+        #expect(layout.canvasSize == CGSize(width: 1180, height: 4400 + CGFloat(extra)))
+        #expect(layout.footerRect.height == 300 + CGFloat(extra))
+        #expect(layout.footerRect.maxY == layout.canvasSize.height - layout.bottomMargin)
+    }
+
     @Test func zeroFramesIsTreatedAsOne() {
         #expect(StripLayout(frameCount: 0).frameCount == 1)
     }
@@ -87,11 +95,60 @@ struct StripComposerTests {
         #expect(keyline.allSatisfy { $0 > 240 })
     }
 
-    @Test func footerIsAWhitePlateOverTheArtwork() throws {
+    @Test func captionHasNoPanelBehindIt() throws {
         let strip = StripComposer().compose(photos: [red], eventName: "", date: Date(), background: greenArt)
         let footer = StripLayout(frameCount: 1).footerRect
-        let corner = try pixel(strip, CGPoint(x: footer.minX + footer.width * 0.1, y: footer.minY + 10))
-        #expect(corner.prefix(3).allSatisfy { $0 > 240 })
+        for point in [CGPoint(x: footer.minX + 10, y: footer.minY + 10), CGPoint(x: footer.maxX - 10, y: footer.maxY - 10)] {
+            #expect(ImageTestSupport.isGreen(try pixel(strip, point)), "the artwork must show right behind the caption")
+        }
+    }
+
+    /// Brightest and darkest luminance-ish values along a row through the first title line.
+    private func titleRowExtremes(_ strip: UIImage) throws -> (min: Int, max: Int) {
+        let footer = StripLayout(frameCount: 1).footerRect
+        let row = footer.midY - 40
+        let values = try stride(from: footer.minX + 60, to: footer.maxX - 60, by: 3).map { x -> Int in
+            let p = try pixel(strip, CGPoint(x: x, y: row))
+            return (Int(p[0]) + Int(p[1]) + Int(p[2])) / 3
+        }
+        return (values.min() ?? 0, values.max() ?? 0)
+    }
+
+    @Test func textIsWhiteWithADarkOutlineOnDarkArtwork() throws {
+        let dark = FakePhotoCapturer.solidImage(size: CGSize(width: 300, height: 400), color: UIColor(white: 0.25, alpha: 1))
+        let strip = StripComposer().compose(photos: [red], eventName: "MMMMMMMM", date: Date(), background: dark)
+        let extremes = try titleRowExtremes(strip)
+        #expect(extremes.max > 240, "white letters")
+        #expect(extremes.min < 30, "dark outline")
+    }
+
+    @Test func textIsDarkWithALightOutlineOnLightArtwork() throws {
+        let light = FakePhotoCapturer.solidImage(size: CGSize(width: 300, height: 400), color: UIColor(white: 0.75, alpha: 1))
+        let strip = StripComposer().compose(photos: [red], eventName: "MMMMMMMM", date: Date(), background: light)
+        let extremes = try titleRowExtremes(strip)
+        #expect(extremes.min < 60, "near-black letters")
+        #expect(extremes.max > 240, "light outline")
+    }
+
+    @Test func eachTitleLineMakesTheStripTaller() {
+        let composer = StripComposer()
+        let one = composer.compose(photos: [red], eventName: "Gala", date: Date(), background: greenArt)
+        let two = composer.compose(photos: [red], eventName: "Gala\n\nNight\n", date: Date(), background: greenArt)
+        #expect(two.size.height == one.size.height + Constants.Strip.titleLineHeight)
+        #expect(composer.canvasSize(photoCount: 1, eventName: "Gala\nNight", font: .system) == two.size)
+    }
+
+    @Test(arguments: CaptionFont.allCases)
+    func everyFontComposes(font: CaptionFont) {
+        let strip = StripComposer().compose(photos: [red], eventName: "Gala", date: Date(), font: font, background: greenArt, scale: 1)
+        #expect(strip.size == StripLayout(frameCount: 1).canvasSize)
+    }
+
+    @Test func previewScaleRendersASmallerImageOfTheSameLayout() {
+        let strip = StripComposer().compose(photos: [red], eventName: "Gala", date: Date(), font: .system, background: greenArt, scale: 0.5)
+        let full = StripLayout(frameCount: 1).canvasSize
+        #expect(strip.size == full)
+        #expect(strip.cgImage?.width == Int(full.width / 2))
     }
 
     @Test func missingBackgroundFallsBackToTheGradient() throws {
@@ -108,17 +165,54 @@ struct StripComposerTests {
         #expect(!(try pixel(strip, CGPoint(x: 5, y: 5))).prefix(3).allSatisfy { $0 > 240 })
     }
 
-    @Test func longEventNamesShrinkToFitWithinLimits() {
-        let width = Constants.Strip.frameWidth - 2 * Constants.Strip.footerTextInset
-        #expect(StripComposer.nameFont(for: "Gala", fitting: width).pointSize == Constants.Strip.eventNameFontSize)
-        let long = StripComposer.nameFont(for: "Maya’s 30th Birthday Celebration", fitting: width)
-        #expect(long.pointSize < Constants.Strip.eventNameFontSize)
-        #expect(long.pointSize >= Constants.Strip.eventNameMinFontSize)
+    @Test func longTitlesShrinkThenWrapWithinLimits() {
+        let width = StripComposer.titleWidth
+        let composer = StripComposer()
+        let short = composer.caption(eventName: "Gala", date: Date(), font: .system).fittedTitle(width: width)
+        #expect(short == CaptionTitleLayout(lines: ["Gala"], fontSize: Constants.Strip.eventNameFontSize))
+        let long = composer.caption(eventName: "Grandma and Grandpa's Fiftieth Wedding Anniversary Celebration Weekend",
+                                    date: Date(), font: .system).fittedTitle(width: width)
+        #expect(long.fontSize == Constants.Strip.eventNameMinFontSize)
+        #expect((2...Constants.Strip.maxTitleLines).contains(long.lines.count))
     }
 
     @Test func dateIsLongFormat() {
         let composer = StripComposer(locale: Locale(identifier: "en_US"), timeZone: TimeZone(identifier: "UTC")!)
         let date = Date(timeIntervalSince1970: 1_796_860_800)   // 2026-12-10 UTC
         #expect(composer.formattedDate(date) == "December 10, 2026")
+    }
+}
+
+struct CaptionToneTests {
+    @Test(arguments: [(0.0, CaptionTone.lightText), (0.1, .lightText), (0.3, .darkText), (0.9, .darkText), (7.0, .darkText)])
+    func toneFollowsBackgroundBrightness(luminance: Double, expected: CaptionTone) {
+        #expect(CaptionTone(backgroundLuminance: luminance) == expected)
+    }
+
+    @Test func outlineIsTheOppositeTone() {
+        #expect(CaptionTone.lightText.textColor == .white)
+        #expect(CaptionTone.lightText.contrastColor == .black)
+        #expect(CaptionTone.darkText.contrastColor == .white)
+    }
+
+    @Test func luminanceIsMeasuredOnlyInsideTheRegion() throws {
+        // Top half white, bottom half black, drawn into a 100×200 rect.
+        let size = CGSize(width: 10, height: 20)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 10, height: 10))
+            UIColor.black.setFill()
+            context.fill(CGRect(x: 0, y: 10, width: 10, height: 10))
+        }
+        let drawn = CGRect(x: 0, y: 0, width: 100, height: 200)
+        let top = try #require(BackgroundLuminance.mean(of: image, drawnIn: drawn, region: CGRect(x: 0, y: 0, width: 100, height: 90)))
+        let bottom = try #require(BackgroundLuminance.mean(of: image, drawnIn: drawn, region: CGRect(x: 0, y: 110, width: 100, height: 90)))
+        let all = try #require(BackgroundLuminance.mean(of: image, drawnIn: drawn, region: drawn))
+        #expect(top > 0.95)
+        #expect(bottom < 0.05)
+        #expect(abs(all - 0.5) < 0.1)
+        #expect(BackgroundLuminance.mean(of: image, drawnIn: drawn, region: .zero) == nil)
     }
 }

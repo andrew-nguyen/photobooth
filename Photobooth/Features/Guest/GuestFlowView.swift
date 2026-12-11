@@ -74,7 +74,7 @@ struct GuestFlowView: View {
         switch model.state {
         case .attract:
             GuestAttractView(
-                eventName: model.session.eventName, photoCount: model.session.photoCount,
+                eventName: model.session.eventNameSingleLine, photoCount: model.session.photoCount,
                 cameraProblem: camera?.health.problemMessage, isStartEnabled: model.isCameraReady,
                 onStart: { model.start() })
         case let .countdown(shot, total, secondsRemaining):
@@ -87,6 +87,10 @@ struct GuestFlowView: View {
             GuestReviewView(
                 strip: set.strip, canRetake: model.canRetake,
                 onSend: { model.chooseSend() }, onRetake: { model.retake() })
+        case .choosing(let choices):
+            GuestStripCarouselView(
+                options: choices.options, canRetake: model.canRetake,
+                onPick: { model.chooseStrip(backdropID: $0.backdropID) }, onRetake: { model.retake() })
         case .send:
             GuestSendView(
                 kind: model.contactKind, contact: $model.contactInput, isContactValid: model.isContactValid,
@@ -117,7 +121,7 @@ struct GuestFlowView: View {
         }
         guard !reduceMotion else { return .opacity }
         switch screen {
-        case .review, .send, .done:
+        case .review, .choosing, .send, .done:
             return .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity)
         default:
             return .opacity

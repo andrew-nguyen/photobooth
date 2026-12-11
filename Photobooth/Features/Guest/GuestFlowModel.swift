@@ -18,8 +18,10 @@ final class GuestFlowModel {
     /// Retakes left this turn. Show Retake only while `canRetake` is true.
     private(set) var retakesRemaining = Constants.Guest.retakesPerTurn
     var canRetake: Bool {
-        guard case .review = state else { return false }
-        return retakesRemaining > 0
+        switch state {
+        case .review, .choosing: retakesRemaining > 0
+        default: false
+        }
     }
     /// Save status for the host-facing banner. A failure stays until dismissed (across turns);
     /// a save only reports success if it is still the latest save.
@@ -49,7 +51,10 @@ final class GuestFlowModel {
     @ObservationIgnored private(set) var saveTask: Task<Void, Never>?
     /// Identifies the latest save, so a slow earlier save can't overwrite a later one's status.
     @ObservationIgnored private var latestSaveID: UUID?
-    @ObservationIgnored private var idleTask: Task<Void, Never>?
+    /// Composes and saves the default strip for a set the guest left without picking one
+    /// (retake, idle reset, session change). Exposed for tests to await.
+    @ObservationIgnored private(set) var pendingStripTask: Task<Void, Never>?
+    @ObservationIgnored var idleTask: Task<Void, Never>?
 
     init(session: SessionConfig, dependencies: GuestFlowDependencies) {
         self.session = session
@@ -68,12 +73,31 @@ final class GuestFlowModel {
         runCaptureSequence()
     }
 
-    /// Review → a fresh countdown for the whole set. Allowed once per turn.
+    /// Review or the strip carousel → a fresh countdown for the whole set. Allowed once per turn.
+    /// A set left on the carousel still gets its strip saved, on the default background.
     func retake() {
-        guard case .review = state, retakesRemaining > 0 else { return }
+        guard canRetake else { return }
         registerInteraction()
+        saveDefaultStripIfChoosing()
         retakesRemaining -= 1
         runCaptureSequence()
+    }
+
+    /// The guest tapped a strip in the carousel: compose it full size, save it, go to Send.
+    func chooseStrip(backdropID: String) {
+        guard case .choosing(let choices) = state,
+              choices.options.contains(where: { $0.backdropID == backdropID }) else { return }
+        transition(to: .composing)
+        flowTask?.cancel()
+        flowTask = Task { [weak self] in
+            guard let self else { return }
+            let set = await self.composeSet(from: choices, backdropID: backdropID)
+            self.save(toAlbum: choices.session.albumName) { saver, album in
+                try await saver.save(images: [set.strip], toAlbum: album)
+            }
+            guard !Task.isCancelled else { return }   // Reset meanwhile: the strip is saved, the turn is over.
+            self.transition(to: .send(set))
+        }
     }
 
     /// Review → Send screen.
@@ -107,7 +131,7 @@ final class GuestFlowModel {
             alertMessage = message
             return
         }
-        guard let request = ComposeRequest.make(method: method, eventName: session.eventName, attachment: set.stripJPEG)
+        guard let request = ComposeRequest.make(method: method, eventName: session.eventNameSingleLine, attachment: set.stripJPEG)
         else {
             alertMessage = "The photo strip could not be attached. Please tap Skip."
             return
@@ -147,8 +171,10 @@ final class GuestFlowModel {
 
     /// Back to Attract immediately, cancelling any countdown, and forgetting contact details and
     /// any guest-facing error. The save banner is for the host and stays until dismissed; a set
-    /// that was already complete keeps composing and saving in the background.
+    /// that was already complete keeps composing and saving in the background, and a set left on
+    /// the strip carousel gets its strip saved on the default background.
     func reset() {
+        saveDefaultStripIfChoosing()
         flowTask?.cancel()
         flowTask = nil
         composeRequest = nil
@@ -166,31 +192,9 @@ final class GuestFlowModel {
         reset()
     }
 
-    // MARK: Idle reset
-
-    /// Starts a loop that calls `checkIdle()` every second. Call when the guest UI appears.
-    /// The loop ends on `stopIdleMonitoring()` or as soon as this model is gone.
-    func startIdleMonitoring() {
-        guard idleTask == nil else { return }
-        let sleep = dependencies.sleep
-        idleTask = Task { [weak self] in
-            while !Task.isCancelled {
-                do { try await sleep(Constants.Guest.idleCheckInterval) } catch { return }
-                guard let self else { return }
-                self.checkIdle()
-            }
-        }
-    }
-
-    /// Stops the idle loop. Call when the guest UI disappears (e.g. admin opens).
-    func stopIdleMonitoring() {
-        idleTask?.cancel()
-        idleTask = nil
-    }
-
     // MARK: Sequences
 
-    private func transition(to next: GuestFlowState) {
+    func transition(to next: GuestFlowState) {
         state = next
         registerInteraction()
     }
@@ -202,9 +206,9 @@ final class GuestFlowModel {
         }
     }
 
-    /// Countdown and shot for every photo, then compose, review and save. Once every photo is taken
-    /// the set is always composed and saved, even if the turn is reset meanwhile; only the move to
-    /// Review is skipped then.
+    /// Countdown and shot for every photo, then compose, save and review (one background) or the
+    /// strip carousel (several). Once every photo is taken the set is always saved, even if the
+    /// turn is reset meanwhile; only the move to the next screen is skipped then.
     private func captureSet() async {
         let session = self.session
         // Clamped again here so even a bad session can never make an empty or reversed range.
@@ -236,38 +240,59 @@ final class GuestFlowModel {
             return
         }
         if !Task.isCancelled { transition(to: .composing) }
-        let set = await composeSet(photos, session: session)
-        save(set, toAlbum: session.albumName)
-        guard !Task.isCancelled else { return }
-        transition(to: .review(set))
+        if session.backdropIDs.count > 1 {
+            await offerStripChoice(photos, session: session)
+        } else {
+            let set = await composeSet(photos, session: session, backdropID: session.backdropID)
+            save(toAlbum: session.albumName) { saver, album in try await saver.save(set, toAlbum: album) }
+            guard !Task.isCancelled else { return }
+            transition(to: .review(set))
+        }
     }
 
-    /// Builds the strip (on the session's background) and its JPEG off the main actor. Not cancelled by a reset.
-    private func composeSet(_ photos: [UIImage], session: SessionConfig) async -> CapturedSet {
-        let composer = dependencies.stripComposer
-        let name = session.eventName
-        let date = session.eventDate
-        let background = dependencies.stripBackground(session.backdropID)
-        if background == nil { AppLog.guest.error("Strip background unavailable; using the built-in gradient") }
-        let (strip, jpeg) = await Task.detached(priority: .userInitiated) {
-            let strip = composer.compose(photos: photos, eventName: name, date: date, background: background)
-            return (strip, ComposeRequest.encodeStrip(strip))
-        }.value
-        return CapturedSet(photos: photos, strip: strip, stripJPEG: jpeg, createdAt: dependencies.now())
+    /// Several backgrounds: save the photos now, then show the strip on each background.
+    private func offerStripChoice(_ photos: [UIImage], session: SessionConfig) async {
+        save(toAlbum: session.albumName) { saver, album in try await saver.save(images: photos, toAlbum: album) }
+        let choices = await composeChoices(photos, session: session)
+        guard !Task.isCancelled else {
+            saveDefaultStrip(for: choices)   // Reset meanwhile: nobody will pick, so keep the default.
+            return
+        }
+        transition(to: .choosing(choices))
     }
 
-    /// Saves every photo and the strip right away, sent or not. Failure only shows the banner.
-    private func save(_ set: CapturedSet, toAlbum album: String) {
+    private func saveDefaultStripIfChoosing() {
+        guard case .choosing(let choices) = state else { return }
+        saveDefaultStrip(for: choices)
+    }
+
+    /// Composes the full-size strip on the session's default background and saves it. Runs on
+    /// its own task so a reset or retake never cancels it.
+    private func saveDefaultStrip(for choices: StripChoices) {
+        pendingStripTask = Task { [weak self] in
+            guard let self else { return }
+            let set = await self.composeSet(from: choices, backdropID: choices.session.backdropID)
+            self.save(toAlbum: choices.session.albumName) { saver, album in
+                try await saver.save(images: [set.strip], toAlbum: album)
+            }
+        }
+    }
+
+    /// Runs one save right away. Failure only shows the banner; the guest flow carries on.
+    private func save(
+        toAlbum album: String,
+        _ operation: @escaping (any PhotoLibrarySaver, String) async throws -> Void
+    ) {
         let saver = dependencies.photoSaver
         let saveID = UUID()
         latestSaveID = saveID
         if case .failed = saveStatus {} else { saveStatus = .saving }   // Keep an undismissed failure visible.
         saveTask = Task { [weak self] in
             do {
-                try await saver.save(set, toAlbum: album)
+                try await operation(saver, album)
                 self?.saveSucceeded(saveID)
             } catch {
-                AppLog.guest.error("Saving set failed: \(error.localizedDescription, privacy: .public)")
+                AppLog.guest.error("Saving failed: \(error.localizedDescription, privacy: .public)")
                 self?.saveStatus = .failed(message: (error as? UserFacingError)?.userMessage ?? "Photos could not be saved.")
             }
         }

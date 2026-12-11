@@ -31,6 +31,10 @@ enum AdminStyle {
         static let stepperValueMinWidth: CGFloat = 110
         static let statusLineMinHeight: CGFloat = 28
         static let borderWidth: CGFloat = 1
+        /// Diameter of the numbered badge on a chosen strip background.
+        static let selectionBadge: CGFloat = 30
+        /// Point size of the font names in the caption font picker.
+        static let fontChipText: CGFloat = 20
         static let emphasisBorderWidth: CGFloat = 2
         static let importTileDash: [CGFloat] = [8, 6]
         /// Width caps for the full-screen admin notices (storage unavailable, unreadable PIN).

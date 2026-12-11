@@ -3,6 +3,9 @@ import UIKit
 /// Where the guest is in their turn.
 ///
 /// `attract → countdown(shot i of N) → captured (flash + freeze) → … → composing → review → send → done → attract`
+///
+/// With more than one session background, `choosing` replaces `review`: the guest taps the strip
+/// they like, the full-size strip is composed (`composing` again, briefly), then `send`.
 enum GuestFlowState: Equatable {
     /// Live preview, event name, big Start button.
     case attract
@@ -14,6 +17,8 @@ enum GuestFlowState: Equatable {
     case composing
     /// The finished strip with Send and (if `canRetake`) Retake.
     case review(CapturedSet)
+    /// A carousel of the strip on each session background, and (if `canRetake`) Retake.
+    case choosing(StripChoices)
     /// Text / Email choice, one input, Send and Skip.
     case send(CapturedSet)
     /// "Thanks!"; returns to `.attract` automatically after 5 s.

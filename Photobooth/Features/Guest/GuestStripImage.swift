@@ -21,13 +21,18 @@ struct GuestStripImage: View {
 extension GuestStripImage {
     /// A strip with the real layout for previews.
     static func previewStrip(photoCount: Int = Constants.Session.defaultPhotoCount) -> UIImage {
+        StripComposer().compose(
+            photos: previewPhotos(count: photoCount), eventName: "Maya's 30th Birthday", date: Date(), background: nil)
+    }
+
+    /// Solid-colour stand-ins for a guest's photos, for previews.
+    static func previewPhotos(count: Int = Constants.Session.defaultPhotoCount) -> [UIImage] {
         let colors: [UIColor] = [.systemPink, .systemTeal, .systemOrange, .systemPurple, .systemGreen, .systemBlue]
-        let photos = (0..<photoCount).map { index in
+        return (0..<count).map { index in
             FakePhotoCapturer.solidImage(
                 size: CGSize(width: Constants.Strip.frameWidth,
                              height: Constants.Strip.frameWidth / Constants.Compositing.photoAspectRatio),
                 color: colors[index % colors.count])
         }
-        return StripComposer().compose(photos: photos, eventName: "Maya's 30th Birthday", date: Date(), background: nil)
     }
 }

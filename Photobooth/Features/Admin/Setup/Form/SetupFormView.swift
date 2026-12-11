@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The editable part of Setup: event details, photo settings, and the strip background picker.
+/// The editable part of Setup: event details, photo settings, the caption font, and the strip backgrounds.
 struct SetupFormView: View {
     @Bindable var model: SetupModel
     var focus: FocusState<SetupField?>.Binding
@@ -12,8 +12,14 @@ struct SetupFormView: View {
             }
             eventCard
             photosCard
-            SetupCard(title: "Strip background", systemImage: "photo.on.rectangle.angled") {
-                Text("The artwork behind the photos on every strip. The camera itself always shows the real room.")
+            SetupCard(title: "Strip lettering", systemImage: "textformat") {
+                Text("The font for the event name and date on every strip.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                CaptionFontPicker(selection: $model.captionFont)
+            }
+            SetupCard(title: "Strip backgrounds", systemImage: "photo.on.rectangle.angled") {
+                Text("Tap every background guests may choose from. After their photos, guests pick the strip they like; number 1 is used if they don't. The camera itself always shows the real room.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -30,11 +36,10 @@ struct SetupFormView: View {
                 label: "Event name",
                 placeholder: "e.g. Maya’s 30th Birthday",
                 text: Binding(get: { model.eventName }, set: model.setEventName),
-                caption: "Printed on every strip.",
-                error: model.error(for: .eventName))
+                caption: "Printed on every strip. Press Return for a second or third line.",
+                error: model.error(for: .eventName),
+                lineLimit: Constants.Strip.maxTitleLines)
             .focused(focus, equals: .eventName)
-            .submitLabel(.next)
-            .onSubmit { focus.wrappedValue = .albumName }
             .id(SetupField.eventName)
 
             DatePicker("Date", selection: $model.eventDate, displayedComponents: .date)

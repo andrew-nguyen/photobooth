@@ -127,7 +127,8 @@ struct AdminSetupModelTests {
         let store = InMemorySessionStore()
         let model = try makeModel(store: store)
         model.setEventName("  Gala  ")
-        model.selectBackdrop(id: "cake")
+        model.toggleBackdrop(id: "cake")
+        model.toggleBackdrop(id: "snow")
         model.setPhotoCount(4)
         let outcome = await model.start()
         guard case .saved(let session, let isNew) = outcome else { Issue.record("Not saved: \(outcome)"); return }
@@ -243,7 +244,9 @@ struct AdminSetupModelTests {
         model.importBackdrop(jpegData: ImageTestSupport.jpeg(size: CGSize(width: 60, height: 80)))
         #expect(model.filter == .mine)
         #expect(model.backdrops.count == 1)
-        #expect(model.selectedBackdrop?.isDeletable == true)
+        #expect(model.backdropIDs.count == 2)
+        #expect(model.backdropIDs.first == "snow", "the default stays first")
+        #expect(model.backdrops.first?.id == model.backdropIDs.last)
     }
 
     @Test func importOfBadDataShowsError() throws {
@@ -258,9 +261,11 @@ struct AdminSetupModelTests {
         model.filter = .mine
         model.importBackdrop(jpegData: ImageTestSupport.jpeg(size: CGSize(width: 60, height: 80)))
         #expect(model.backdrops.count == 1)
-        let id = model.backdropID
+        let id = try #require(model.backdropIDs.last)
+        model.toggleBackdrop(id: "snow")
+        #expect(model.backdropIDs == [id])
         model.deleteBackdrop(id: id)
-        #expect(model.backdropID == "snow")
+        #expect(model.backdropIDs == ["snow"], "an emptied set falls back to the default")
         #expect(model.backdrops.isEmpty)
         model.deleteBackdrop(id: "snow")
         #expect(model.errorMessage == BackdropLibraryError.notDeletable.userMessage)
@@ -268,8 +273,58 @@ struct AdminSetupModelTests {
 
     @Test func selectingUnknownBackdropIsIgnored() throws {
         let model = try makeModel()
-        model.selectBackdrop(id: "ghost")
+        model.toggleBackdrop(id: "ghost")
         #expect(model.backdropID == "snow")
+    }
+
+    // MARK: Background set, font, multi-line title
+
+    @Test func tappingTilesBuildsAnOrderedSetAndTheFirstIsTheDefault() throws {
+        let model = try makeModel()
+        #expect(model.backdropIDs == ["snow"])
+        model.toggleBackdrop(id: "roses")
+        model.toggleBackdrop(id: "cake")
+        #expect(model.backdropIDs == ["snow", "roses", "cake"])
+        #expect(model.selectionNumber(for: "roses") == 2)
+        model.toggleBackdrop(id: "snow")
+        #expect(model.backdropIDs == ["roses", "cake"])
+        #expect(model.backdropID == "roses")
+        #expect(model.selectionNumber(for: "snow") == nil)
+    }
+
+    @Test func theLastBackgroundCannotBeRemoved() throws {
+        let model = try makeModel()
+        model.toggleBackdrop(id: "snow")
+        #expect(model.backdropIDs == ["snow"])
+        #expect(model.notice != nil)
+    }
+
+    @Test func startSavesTheSetTheFontAndTheTitleLines() async throws {
+        let model = try makeModel()
+        model.setEventName("Maya's 30th\n\nBirthday Bash ")
+        model.toggleBackdrop(id: "cake")
+        model.captionFont = .futura
+        #expect(model.albumName == "Maya's 30th Birthday Bash", "the album follows the title on one line")
+        guard case .saved(let session, _) = await model.start() else { Issue.record("not saved"); return }
+        #expect(session.backdropIDs == ["snow", "cake"])
+        #expect(session.captionFont == .futura)
+        #expect(session.eventName == "Maya's 30th\nBirthday Bash")
+        #expect(session.albumName == "Maya's 30th Birthday Bash")
+    }
+
+    @Test func editingARunningSessionRestoresSetFontAndMirroredAlbum() throws {
+        let running = SessionConfig(eventName: "A\nB", albumName: "A B", backdropIDs: ["cake", "gone", "snow"], captionFont: .didot)
+        let model = try makeModel(editing: running)
+        #expect(model.backdropIDs == ["cake", "snow"], "backgrounds no longer on the iPad are left out")
+        #expect(model.captionFont == .didot)
+        #expect(!model.isAlbumNameCustom)
+    }
+
+    @Test func loadingARecentSessionSaysWhenSomeBackgroundsAreGone() throws {
+        let model = try makeModel()
+        model.loadRecent(SessionConfig(eventName: "Prom", albumName: "Prom", backdropIDs: ["cake", "gone"]))
+        #expect(model.backdropIDs == ["cake"])
+        #expect(model.notice?.contains("left out") == true)
     }
 
     // MARK: End session
@@ -310,8 +365,10 @@ struct AdminStripPreviewTests {
         let image = try #require(StripPreviewRenderer.render(input, background: nil, composer: StripComposer()))
         let layout = StripLayout(frameCount: 3)
         let expectedRatio = layout.canvasSize.width / layout.canvasSize.height
-        #expect(abs(image.size.width / image.size.height - expectedRatio) < 0.01)
-        #expect(max(image.size.width, image.size.height) <= Constants.Setup.stripPreviewMaxPixelSize + 1)
+        let pixels = try #require(image.cgImage)
+        #expect(abs(CGFloat(pixels.width) / CGFloat(pixels.height) - expectedRatio) < 0.01)
+        #expect(CGFloat(max(pixels.width, pixels.height)) <= Constants.Setup.stripPreviewMaxPixelSize + 1)
+        #expect(pixels.height > 1000, "sharp enough for the Setup band")
     }
 
     @Test func placeholderFrameIsThreeByFour() {

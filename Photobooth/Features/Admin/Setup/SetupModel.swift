@@ -8,6 +8,7 @@ import Observation
 final class SetupModel {
     // MARK: Form
 
+    /// The strip title as typed; line breaks separate title lines.
     private(set) var eventName = ""
     private(set) var albumName = ""
     /// True once the admin typed an album name that differs from the event name.
@@ -15,7 +16,11 @@ final class SetupModel {
     var eventDate: Date
     private(set) var photoCount = Constants.Session.defaultPhotoCount
     private(set) var countdownSeconds = Constants.Session.defaultCountdownSeconds
-    private(set) var backdropID: String
+    /// The strip backgrounds guests can pick from, in the order the admin tapped them. Never empty.
+    private(set) var backdropIDs: [String]
+    /// The default background: the first one picked. Shown in the strip preview.
+    var backdropID: String { backdropIDs.first ?? dependencies.backdropLibrary.defaultBackdrop.id }
+    var captionFont: CaptionFont = .system
     var filter: BackdropFilter = .all
 
     // MARK: Status
@@ -41,7 +46,7 @@ final class SetupModel {
         self.editingSession = session
         self.eventDate = dependencies.now()
         self.createdAt = dependencies.now()
-        self.backdropID = dependencies.backdropLibrary.defaultBackdrop.id
+        self.backdropIDs = [dependencies.backdropLibrary.defaultBackdrop.id]
         if let session { apply(session) }
     }
 
@@ -51,20 +56,23 @@ final class SetupModel {
 
     func setEventName(_ name: String) {
         eventName = name
-        if !isAlbumNameCustom { albumName = name }
+        if !isAlbumNameCustom { albumName = mirroredAlbumName }
     }
+
+    /// The event name on one line (title line breaks become spaces), which the album name follows.
+    var mirroredAlbumName: String { Self.singleLine(eventName) }
 
     /// A hand edit. Clearing the field (or typing the event name) resumes mirroring.
     func setAlbumName(_ name: String) {
         albumName = name
-        isAlbumNameCustom = !(name.trimmed.isEmpty || name == eventName)
-        if !isAlbumNameCustom { albumName = eventName }
+        isAlbumNameCustom = !(name.trimmed.isEmpty || name == mirroredAlbumName)
+        if !isAlbumNameCustom { albumName = mirroredAlbumName }
     }
 
     /// "Use event name": resume mirroring.
     func resetAlbumName() {
         isAlbumNameCustom = false
-        albumName = eventName
+        albumName = mirroredAlbumName
     }
 
     func setPhotoCount(_ count: Int) {
@@ -80,28 +88,44 @@ final class SetupModel {
     var backdrops: [Backdrop] { dependencies.backdropLibrary.backdrops(matching: filter) }
     var selectedBackdrop: Backdrop? { dependencies.backdropLibrary.backdrop(id: backdropID) }
 
-    func selectBackdrop(id: String) {
-        guard dependencies.backdropLibrary.backdrop(id: id) != nil else { return }
-        backdropID = id
+    /// 1-based position of a background in the guests' set, or `nil` if it isn't in it.
+    func selectionNumber(for id: String) -> Int? {
+        backdropIDs.firstIndex(of: id).map { $0 + 1 }
     }
 
-    /// Adds an imported photo (already downscaled off the main thread) and selects it.
+    /// Tapping a tile: adds the background to the end of the set, or takes it out. The last
+    /// remaining background can't be removed, so there is always one for the strip.
+    func toggleBackdrop(id: String) {
+        guard dependencies.backdropLibrary.backdrop(id: id) != nil else { return }
+        if let index = backdropIDs.firstIndex(of: id) {
+            guard backdropIDs.count > 1 else {
+                notice = "Guests need at least one strip background. Pick another one first to swap it."
+                return
+            }
+            backdropIDs.remove(at: index)
+        } else {
+            backdropIDs.append(id)
+        }
+    }
+
+    /// Adds an imported photo (already downscaled off the main thread) to the guests' set.
     func importBackdrop(jpegData: Data) {
         do {
             let backdrop = try dependencies.backdropLibrary.importImage(data: jpegData, name: nil)
             if !filter.matches(backdrop) { filter = .mine }
-            backdropID = backdrop.id
+            backdropIDs.append(backdrop.id)
         } catch {
             AppLog.backdrops.error("Import failed: \(error.localizedDescription, privacy: .public)")
             errorMessage = (error as? UserFacingError)?.userMessage ?? "That photo could not be imported."
         }
     }
 
-    /// Deletes an imported backdrop; if it was selected, the default is selected instead.
+    /// Deletes an imported backdrop and takes it out of the set; an emptied set gets the default.
     func deleteBackdrop(id: String) {
         do {
             try dependencies.backdropLibrary.deleteCustom(id: id)
-            if backdropID == id { backdropID = dependencies.backdropLibrary.defaultBackdrop.id }
+            backdropIDs.removeAll { $0 == id }
+            if backdropIDs.isEmpty { backdropIDs = [dependencies.backdropLibrary.defaultBackdrop.id] }
         } catch {
             AppLog.backdrops.error("Delete failed: \(error.localizedDescription, privacy: .public)")
             errorMessage = (error as? UserFacingError)?.userMessage ?? "That background could not be deleted."
@@ -116,8 +140,11 @@ final class SetupModel {
     func loadRecent(_ session: SessionConfig) {
         let copy = dependencies.sessionStore.copyOfRecent(session)
         apply(copy)
-        if dependencies.backdropLibrary.backdrop(id: session.backdropID) == nil {
-            notice = "The strip background from “\(session.eventName)” is no longer on this iPad, so the default is selected."
+        let missing = session.backdropIDs.filter { dependencies.backdropLibrary.backdrop(id: $0) == nil }
+        if missing.count == session.backdropIDs.count {
+            notice = "The strip background from “\(session.eventNameSingleLine)” is no longer on this iPad, so the default is selected."
+        } else if !missing.isEmpty {
+            notice = "Some strip backgrounds from “\(session.eventNameSingleLine)” are no longer on this iPad and were left out."
         } else {
             notice = nil
         }
@@ -129,7 +156,8 @@ final class SetupModel {
     var draft: SessionConfig {
         SessionConfig(
             id: sessionID, eventName: eventName, eventDate: eventDate, albumName: albumName,
-            photoCount: photoCount, countdownSeconds: countdownSeconds, backdropID: backdropID,
+            photoCount: photoCount, countdownSeconds: countdownSeconds, backdropIDs: backdropIDs,
+            captionFont: captionFont,
             createdAt: createdAt)
     }
 
@@ -223,12 +251,17 @@ final class SetupModel {
         createdAt = session.createdAt
         eventName = session.eventName
         eventDate = session.eventDate
-        isAlbumNameCustom = !(session.albumName.trimmed.isEmpty || session.albumName == session.eventName)
-        albumName = isAlbumNameCustom ? session.albumName : session.eventName
+        isAlbumNameCustom = !(session.albumName.trimmed.isEmpty || session.albumName == mirroredAlbumName)
+        albumName = isAlbumNameCustom ? session.albumName : mirroredAlbumName
         photoCount = session.photoCount.clamped(to: Constants.Session.photoCountRange)
         countdownSeconds = session.countdownSeconds.clamped(to: Constants.Session.countdownRange)
-        let exists = dependencies.backdropLibrary.backdrop(id: session.backdropID) != nil
-        backdropID = exists ? session.backdropID : dependencies.backdropLibrary.defaultBackdrop.id
+        let available = session.cleanedBackdropIDs.filter { dependencies.backdropLibrary.backdrop(id: $0) != nil }
+        backdropIDs = available.isEmpty ? [dependencies.backdropLibrary.defaultBackdrop.id] : available
+        captionFont = session.captionFont
         filter = .all
+    }
+
+    private static func singleLine(_ name: String) -> String {
+        name.components(separatedBy: .newlines).map(\.trimmed).filter { !$0.isEmpty }.joined(separator: " ")
     }
 }

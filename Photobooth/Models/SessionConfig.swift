@@ -4,15 +4,24 @@ import Foundation
 ///
 /// A value type: edit a local copy (e.g. through a form binding), then hand the
 /// result to `SessionStore.save(_:)`. Call `validated()` before saving.
-struct SessionConfig: Codable, Equatable, Identifiable, Hashable, Sendable {
+struct SessionConfig: Equatable, Identifiable, Hashable, Sendable {
     var id: UUID
+    /// The strip title. May hold line breaks: each line is one title line on the strip.
     var eventName: String
     var eventDate: Date
     var albumName: String
     var photoCount: Int
     var countdownSeconds: Int
-    var backdropID: String
+    /// The strip backgrounds guests choose between, in the admin's order. The first is the default.
+    var backdropIDs: [String]
+    var captionFont: CaptionFont
     var createdAt: Date
+
+    /// The default strip background: the first of `backdropIDs`. Setting it replaces the whole set.
+    var backdropID: String {
+        get { backdropIDs.first ?? "" }
+        set { backdropIDs = [newValue] }
+    }
 
     init(
         id: UUID = UUID(),
@@ -22,6 +31,8 @@ struct SessionConfig: Codable, Equatable, Identifiable, Hashable, Sendable {
         photoCount: Int = Constants.Session.defaultPhotoCount,
         countdownSeconds: Int = Constants.Session.defaultCountdownSeconds,
         backdropID: String = Constants.Backdrops.fallbackID,
+        backdropIDs: [String]? = nil,
+        captionFont: CaptionFont = .system,
         createdAt: Date = Date()
     ) {
         self.id = id
@@ -30,29 +41,45 @@ struct SessionConfig: Codable, Equatable, Identifiable, Hashable, Sendable {
         self.albumName = albumName
         self.photoCount = photoCount
         self.countdownSeconds = countdownSeconds
-        self.backdropID = backdropID
+        self.backdropIDs = backdropIDs ?? [backdropID]
+        self.captionFont = captionFont
         self.createdAt = createdAt
+    }
+
+    /// The title's lines for the strip: split at line breaks, trimmed, blank lines dropped.
+    var titleLines: [String] {
+        eventName.components(separatedBy: .newlines).map(\.trimmed).filter { !$0.isEmpty }
+    }
+
+    /// The event name on one line, for the album, the start screen and message subjects.
+    var eventNameSingleLine: String { titleLines.joined(separator: " ") }
+
+    /// `backdropIDs` trimmed, without blanks or repeats, order kept.
+    var cleanedBackdropIDs: [String] {
+        backdropIDs.map(\.trimmed).reduce(into: [String]()) { result, id in
+            if !id.isEmpty, !result.contains(id) { result.append(id) }
+        }
     }
 
     /// Problems that stop this config from being used. Empty when valid.
     /// Out-of-range counts are not errors; `validated()` clamps them.
     var validationErrors: [SessionConfigValidationError] {
         var errors: [SessionConfigValidationError] = []
-        if eventName.trimmed.isEmpty { errors.append(.emptyEventName) }
+        if titleLines.isEmpty { errors.append(.emptyEventName) }
         if albumName.trimmed.isEmpty { errors.append(.emptyAlbumName) }
-        if backdropID.trimmed.isEmpty { errors.append(.missingBackdrop) }
+        if cleanedBackdropIDs.isEmpty { errors.append(.missingBackdrop) }
         return errors
     }
 
-    /// Returns a cleaned copy (names trimmed, photo count and countdown clamped
+    /// Returns a cleaned copy (names trimmed, blank title lines and repeated backgrounds dropped, photo count and countdown clamped
     /// into range), or throws `SessionConfigValidationFailure` listing every problem.
     func validated() throws -> SessionConfig {
         let errors = validationErrors
         guard errors.isEmpty else { throw SessionConfigValidationFailure(errors: errors) }
         var copy = self
-        copy.eventName = eventName.trimmed
+        copy.eventName = titleLines.joined(separator: "\n")
         copy.albumName = albumName.trimmed
-        copy.backdropID = backdropID.trimmed
+        copy.backdropIDs = cleanedBackdropIDs
         copy.photoCount = photoCount.clamped(to: Constants.Session.photoCountRange)
         copy.countdownSeconds = countdownSeconds.clamped(to: Constants.Session.countdownRange)
         return copy

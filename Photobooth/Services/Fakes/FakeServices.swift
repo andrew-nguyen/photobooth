@@ -47,7 +47,14 @@ final class FakePhotoLibrarySaver: PhotoLibrarySaver, @unchecked Sendable {
         let albumName: String
     }
 
+    /// A save of loose images (photos first, the strip later).
+    struct SavedImages: Equatable {
+        let imageCount: Int
+        let albumName: String
+    }
+
     private let state = OSAllocatedUnfairLock(initialState: [SavedSet]())
+    private let imageState = OSAllocatedUnfairLock(initialState: [SavedImages]())
     let accessResult: PhotoLibraryAccess
     let failure: PhotoLibrarySaverError?
 
@@ -57,6 +64,7 @@ final class FakePhotoLibrarySaver: PhotoLibrarySaver, @unchecked Sendable {
     }
 
     var saved: [SavedSet] { state.withLock { $0 } }
+    var savedImages: [SavedImages] { imageState.withLock { $0 } }
 
     func access() -> PhotoLibraryAccess { accessResult }
     func requestAccess() async -> PhotoLibraryAccess { accessResult }
@@ -64,6 +72,13 @@ final class FakePhotoLibrarySaver: PhotoLibrarySaver, @unchecked Sendable {
     func save(_ set: CapturedSet, toAlbum albumName: String) async throws {
         if let failure { throw failure }
         state.withLock { $0.append(SavedSet(setID: set.id, imageCount: set.photos.count + 1, albumName: albumName)) }
+    }
+}
+
+extension FakePhotoLibrarySaver {
+    func save(images: [UIImage], toAlbum albumName: String) async throws {
+        if let failure { throw failure }
+        imageState.withLock { $0.append(SavedImages(imageCount: images.count, albumName: albumName)) }
     }
 }
 
@@ -103,7 +118,7 @@ final class FakePhotoCapturer: PhotoCapturer, @unchecked Sendable {
 
 /// `StripComposing` that returns a tiny image without drawing the real layout.
 struct FakeStripComposer: StripComposing {
-    func compose(photos: [UIImage], eventName: String, date: Date, background: UIImage?) -> UIImage {
+    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, background: UIImage?, scale: CGFloat) -> UIImage {
         FakePhotoCapturer.solidImage(size: CGSize(width: 10, height: 10 * max(photos.count, 1)), color: .white)
     }
 }

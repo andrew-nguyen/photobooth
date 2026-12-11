@@ -19,6 +19,10 @@ enum GuestStyle {
         static let reviewActionsWidth: CGFloat = 340
         static let stripCornerRadius: CGFloat = 12
         static let stripShadowRadius: CGFloat = 24
+        /// Gap between strips in the carousel.
+        static let carouselSpacing: CGFloat = 28
+        /// Shadow radius of a carousel strip, also kept clear above and below so it isn't clipped.
+        static let carouselShadowRoom: CGFloat = 14
         /// Vertical rhythm on the Send screen (tighter than `sectionSpacing` so the number pad fits).
         static let sendSpacing: CGFloat = 24
         static let numberPadSpacing: CGFloat = 12

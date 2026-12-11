@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// Pure geometry of a photo strip: the whole canvas is the background artwork; `frameCount` 3:4
 /// portrait photos are stacked down the middle with generous margins so the artwork shows around
-/// them, and a footer plate for the event name and date sits under the last photo.
+/// them, and the caption (title lines and date) sits under the last photo, growing with the title.
 ///
 /// ```
 /// topMargin            (artwork, taller: the backdrops' best detail is at the top)
@@ -10,11 +10,13 @@ import CoreGraphics
 /// spacing
 /// [photo N]
 /// footerGap
-/// [footer plate]       same width as the photos
+/// [caption]            same width as the photos; taller by `titleLineHeight` per extra title line
 /// bottomMargin
 /// ```
 struct StripLayout: Equatable, Sendable {
     let frameCount: Int
+    /// Title lines the caption has room for (at least 1).
+    let titleLineCount: Int
     let frameWidth: CGFloat
     let sideMargin: CGFloat
     let topMargin: CGFloat
@@ -26,6 +28,7 @@ struct StripLayout: Equatable, Sendable {
 
     init(
         frameCount: Int,
+        titleLineCount: Int = 1,
         frameWidth: CGFloat = Constants.Strip.frameWidth,
         sideMargin: CGFloat = Constants.Strip.sideMargin,
         topMargin: CGFloat = Constants.Strip.topMargin,
@@ -36,6 +39,7 @@ struct StripLayout: Equatable, Sendable {
         aspectRatio: CGFloat = Constants.Compositing.photoAspectRatio
     ) {
         self.frameCount = max(frameCount, 1)
+        self.titleLineCount = titleLineCount.clamped(to: 1...Constants.Strip.maxTitleLines)
         self.frameWidth = frameWidth
         self.sideMargin = sideMargin
         self.topMargin = topMargin
@@ -48,10 +52,15 @@ struct StripLayout: Equatable, Sendable {
 
     var frameHeight: CGFloat { (frameWidth / aspectRatio).rounded() }
 
+    /// Height of the caption area: `footerHeight` plus room for each title line after the first.
+    var captionHeight: CGFloat {
+        footerHeight + CGFloat(titleLineCount - 1) * Constants.Strip.titleLineHeight
+    }
+
     var canvasSize: CGSize {
         let frames = CGFloat(frameCount) * frameHeight + CGFloat(frameCount - 1) * spacing
         return CGSize(width: frameWidth + 2 * sideMargin,
-                      height: topMargin + frames + footerGap + footerHeight + bottomMargin)
+                      height: topMargin + frames + footerGap + captionHeight + bottomMargin)
     }
 
     var canvasRect: CGRect { CGRect(origin: .zero, size: canvasSize) }
@@ -68,10 +77,10 @@ struct StripLayout: Equatable, Sendable {
 
     var frameRects: [CGRect] { (0..<frameCount).map(frameRect(at:)) }
 
-    /// The footer plate under the last photo, for the event name and date.
+    /// The caption area under the last photo, for the title and date.
     var footerRect: CGRect {
         let top = frameRect(at: frameCount - 1).maxY + footerGap
-        return CGRect(x: sideMargin, y: top, width: frameWidth, height: footerHeight)
+        return CGRect(x: sideMargin, y: top, width: frameWidth, height: captionHeight)
     }
 }
 

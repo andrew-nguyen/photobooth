@@ -34,12 +34,13 @@ session, locks the iPad with Guided Access, and guests run it themselves.
 ```
 Photobooth/
   App/         PhotoboothApp, root router (first-run PIN → setup → guest flow), Constants
-  Models/      SessionConfig, Backdrop, BackdropCategory, CapturedSet, ContactMethod
+  Models/      SessionConfig, CaptionFont, Backdrop, BackdropCategory, CapturedSet, StripChoices, ContactMethod
   Services/    SessionStore, PINStore, BackdropLibrary, FrameSource (+Camera, +Simulated),
-               CapturePipeline, Compositor, StripComposer, PhotoLibrarySaver,
+               CapturePipeline, Compositor, StripComposer (+StripLayout, CaptionTitleFitter, CaptionTone,
+               CaptionRenderer), PhotoLibrarySaver,
                ContactValidator, ComposeService (Mail/Messages wrappers)
   Features/
-    Guest/     GuestFlowModel (state machine) + Attract, Capture, Review, Send, Done views
+    Guest/     GuestFlowModel (state machine) + Attract, Capture, Review, Strip carousel, Send, Done views
     Admin/     AdminGate (corner hold + PIN pad), SetupView, BackdropPicker, RecentSessions, PIN setup/change
   Resources/   backdrops.json, backdrop-*.jpg, sample person assets
 PhotoboothTests/
@@ -49,11 +50,19 @@ Tools/         GenerateBackdrops.swift (macOS script that renders the backdrop a
 ## Models
 
 - `SessionConfig` (Codable, Equatable, Identifiable): `id`, `eventName`, `eventDate`, `albumName`,
-  `photoCount` (default 3, range 1–6), `countdownSeconds` (default 5, range 1–10), `backdropID`, `createdAt`.
-  Has a `validated()`/validation errors API (non-empty event and album names, ranges clamped).
+  `photoCount` (default 3, range 1–6), `countdownSeconds` (default 5, range 1–10), `backdropIDs`, `captionFont`, `createdAt`.
+  - `eventName` may contain line breaks: each non-blank line is one title line on the strip (`titleLines`).
+    Everywhere else (album name, start screen, message subject) it is used on one line (`eventNameSingleLine`).
+  - `backdropIDs` is the ordered set of strip backgrounds guests choose from; the first is the default
+    (`backdropID`). Sessions saved with a single `backdropID` load as a set of one.
+  - `captionFont` (`CaptionFont`): one of ten fonts that ship with iPadOS (Standard, Rounded, Avenir Next, Futura,
+    Serif, Didot, Copperplate, Typewriter, Marker, Noteworthy). Missing or unknown values load as Standard.
+  - Has a `validated()`/validation errors API (non-empty event and album names, at least one background, ranges clamped,
+    blank title lines and repeated backgrounds dropped).
 - `Backdrop`: `id`, `name`, `category` (`holidays`, `birthday`, `anniversary`, `custom`), image location (bundled file name or imported file URL).
 - `ContactMethod`: `.text(phone)`, `.email(address)`.
 - `CapturedSet`: the individual photos (plain camera image, 3:4, mirrored) plus the strip image and its JPEG.
+- `StripChoices`: a finished set of photos plus a half-size preview strip per session background, waiting for the guest to pick.
 
 ## Services
 
@@ -79,16 +88,25 @@ Tools/         GenerateBackdrops.swift (macOS script that renders the backdrop a
 - **Compositor** — **what the camera sees, nothing replaced**: crops the frame to **3:4 (portrait)** and mirrors it
   horizontally (selfie view); captured photos are **mirrored the same as the preview**, so the photo matches what
   guests saw. One shared Metal-backed `CIContext`. Preview renders into an `MTKView`, not per-frame `UIImage`s.
-- **StripComposer** — pure function: `[UIImage]` + event name + date + background → strip `UIImage`.
-  The session's backdrop is aspect-filled across the **whole strip canvas** (the built-in gradient if it can't be
+- **StripComposer** — pure function: `[UIImage]` + event name + date + font + background (+ scale) → strip `UIImage`.
+  The chosen backdrop is aspect-filled across the **whole strip canvas** (the built-in gradient if it can't be
   loaded), then N portrait **3:4** photos stacked down the middle, each with an 8 px white keyline and a soft shadow,
-  then a white rounded footer plate with the event name (bold, shrinks to fit) and long-format date.
-  Layout (`StripLayout`, `Constants.Strip`): photo 840×1120, side margins 170, top margin 320, gaps 90,
-  footer gap 90, footer plate 840×300 (radius 40), bottom margin 150 → canvas 1180 px wide
-  (3 photos: 1180×4400, 6 photos: 1180×8030). Composed and JPEG-encoded off the main actor.
+  then the **caption drawn straight onto the artwork** (no panel): the title (bold face, up to 3 lines) and the
+  long-format date (regular face) in the session's font.
+  - **Caption colour** is automatic: the artwork behind the caption is averaged (`BackgroundLuminance`) and the text is
+    white or near-black, whichever has the higher contrast (`CaptionTone`). Every line gets an outline and a soft
+    shadow in the opposite tone (`Constants.Caption`).
+  - **Title lines** (`CaptionTitleFitter`): the admin's line breaks are kept; all lines share one size, shrunk from
+    84 down to 44 until the widest fits; a line still too wide wraps at a word; anything past 3 lines is folded into
+    the last line and cut with an ellipsis.
+  - Layout (`StripLayout`, `Constants.Strip`): photo 840×1120, side margins 170, top margin 320, gaps 90,
+    footer gap 90, caption area 840×300 **plus 100 per title line after the first**, bottom margin 150 → canvas
+    1180 px wide (3 photos, one title line: 1180×4400; 6 photos: 1180×8030; each extra title line adds 100).
+  - `scale` below 1 renders the same layout smaller (guest carousel previews at 0.5, the Setup preview).
+  Composed and JPEG-encoded off the main actor.
 - **PhotoLibrarySaver** — requests `.readWrite` Photos access, finds or creates the album by exact name
   (saves are serialised and the album id cached, so concurrent saves never create duplicate albums),
-  adds each photo and the strip. Clear errors when access is denied.
+  adds each photo and the strip (together, or the photos first and the strip later). Clear errors when access is denied.
 - **ContactValidator** — email syntax check; phone: strip formatting, accept 7–15 digits with optional leading `+`.
 - **ComposeService** — SwiftUI wrappers for `MFMailComposeViewController` and `MFMessageComposeViewController`
   with recipient, subject/body ("Your photos from <event>") and the strip attached as JPEG.
@@ -99,11 +117,20 @@ Tools/         GenerateBackdrops.swift (macOS script that renders the backdrop a
 
 `attract → countdown(shot i of N) → flash/freeze → … → composing → review → send → done → attract`
 
+With more than one session background: `… → composing → choosing (strip carousel) → composing → send → done → attract`
+
 - **Attract**: live camera preview (plain, mirrored) full screen, event name, one very large Start button.
 - **Countdown**: big number in the top third, directly under the "Photo i of N" pill, so the centre and lower two-thirds (faces) stay clear. At zero: white flash, shutter haptic/sound, 1 s freeze of the captured shot.
-- **Review**: the finished strip, buttons **Send** and **Retake** (one retake of the whole set per turn; button hides after use).
+- **Review** (session with one background): the finished strip, buttons **Send** and **Retake** (one retake of the whole set per turn; button hides after use).
+- **Strip carousel** (session with two or more backgrounds; replaces Review): the guest's strip on every session
+  background, side by side in the admin's order, scrolling left and right with about three visible at once.
+  **Tapping a strip picks it and goes straight to Send.** **Retake** sits under the carousel (once per turn).
+  Guests never choose a background before the photos.
 - **Send**: segmented choice **Text / Email**, one field; Text uses a large in-app number pad (0–9, +, delete; keys ≥ 88 pt), Email the system email keyboard; **Send** (disabled until valid) and **Skip**. Send opens the compose sheet.
 - **Done**: "Thanks!" and auto-return to Attract after 5 s.
+- **Saving with a carousel**: the photos are saved as soon as they are all taken; the full-size strip is composed and
+  saved when the guest taps one. If they retake, walk away (idle reset) or the session changes instead, the strip is
+  saved on the default (first) background, so every set of photos always has a strip in the album.
 - **Saving**: every individual photo and the strip are saved to the session album as soon as the strip is composed, sent or not; retaken sets are saved too, and a set whose photos were all taken is saved even if the turn is reset meanwhile. A save failure shows a non-blocking banner (kept until dismissed; a slower earlier save can't overwrite it) and is logged; the guest flow continues.
 - **Idle reset**: 60 s with no touch on any non-attract screen returns to Attract (not while a compose sheet is open or a countdown is running).
 - Large touch targets (min 88 pt for primary actions), high contrast, Dynamic Type friendly, VoiceOver labels.
@@ -114,10 +141,14 @@ Tools/         GenerateBackdrops.swift (macOS script that renders the backdrop a
 - **First launch**: set PIN (enter twice) → straight to Setup (no PIN pad). Later launches with no current session ask for the PIN.
 - **Idle re-lock**: an open PIN pad with no input for 60 s closes back to guests; Setup opened during a running session with no interaction for 5 min returns to guests without saving.
 - **Setup — one screen, portrait, stacked** (not a wizard): previews in a band across the top, form below, Start Session pinned at the bottom:
-  - Form: Event name, Date (defaults to today), Album name (**mirrors the event name until edited by hand**),
-    Photos stepper (1–6), Countdown stepper (1–10 s), **Strip background** grid with category filter chips
-    `All / Holidays / Birthday / Anniversary / Mine` and an **Import** tile (`PhotosPicker`, no permission prompt); long-press a custom background to delete it.
-  - Top band: the plain live camera preview (exactly what guests see), and a **strip preview** in the real layout on the chosen background with the event name and date.
+  - Form: Event name (**multi-line, up to 3 lines; Return starts a new title line**), Date (defaults to today),
+    Album name (**mirrors the event name on one line until edited by hand**), Photos stepper (1–6),
+    Countdown stepper (1–10 s), **Strip lettering** (one font for the session, chips lettered in their own face),
+    **Strip backgrounds** grid with category filter chips `All / Holidays / Birthday / Anniversary / Mine` and an
+    **Import** tile (`PhotosPicker`, no permission prompt); long-press a custom background to delete it.
+  - The grid is **multi-select**: tapping a tile adds it to or removes it from the set guests pick from. Chosen
+    tiles show their number in tap order; number 1 is the default. The last one can't be removed.
+  - Top band: the plain live camera preview (exactly what guests see), and a **strip preview** in the real layout on the default background with the title, date and font.
   - **Recent sessions** menu: load a past setup to tweak.
   - **Start Session**: validates, checks camera + Photos permissions and explains plainly what is missing (with an Open Settings button), saves the session, then shows a one-time reminder: "Triple-click the top button to start Guided Access."
   - **Change PIN** and **End Session** in a small settings menu.

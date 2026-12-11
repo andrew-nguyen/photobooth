@@ -1,8 +1,9 @@
 import PhotosUI
 import SwiftUI
 
-/// Filter chips plus a grid of backdrop tiles, led by an Import tile. Long-press an imported
-/// backdrop to delete it (with confirmation).
+/// Filter chips plus a grid of backdrop tiles, led by an Import tile. Tapping a tile adds it to
+/// (or removes it from) the set guests pick from; each chosen tile shows its place in that set.
+/// Long-press an imported backdrop to delete it (with confirmation).
 struct BackdropPickerView: View {
     @Bindable var model: SetupModel
 
@@ -22,8 +23,8 @@ struct BackdropPickerView: View {
                     BackdropTile(
                         backdrop: backdrop,
                         url: model.dependencies.backdropLibrary.imageURL(for: backdrop.id),
-                        isSelected: backdrop.id == model.backdropID,
-                        onSelect: { model.selectBackdrop(id: backdrop.id) },
+                        selectionNumber: model.selectionNumber(for: backdrop.id),
+                        onSelect: { model.toggleBackdrop(id: backdrop.id) },
                         onDelete: backdrop.isDeletable ? { pendingDelete = backdrop } : nil
                     )
                 }
@@ -115,11 +116,13 @@ struct BackdropPickerView: View {
     }
 }
 
-/// One backdrop in the grid: thumbnail, name, and a selection ring with a checkmark.
+/// One backdrop in the grid: thumbnail, name, and (when chosen) a ring and its number in the set.
 struct BackdropTile: View {
     let backdrop: Backdrop
     let url: URL?
-    let isSelected: Bool
+    /// 1-based place in the guests' set; `nil` when not chosen. Number 1 is the default.
+    let selectionNumber: Int?
+    private var isSelected: Bool { selectionNumber != nil }
     let onSelect: () -> Void
     /// Non-nil for imported backdrops.
     let onDelete: (() -> Void)?
@@ -130,7 +133,7 @@ struct BackdropTile: View {
                 BackdropThumbnailView(backdropID: backdrop.id, url: url)
                     .clipShape(RoundedRectangle(cornerRadius: Constants.Setup.backdropTileCornerRadius))
                     .overlay { selectionRing }
-                    .overlay(alignment: .topTrailing) { checkmark }
+                    .overlay(alignment: .topTrailing) { numberBadge }
                 Text(backdrop.name)
                     .font(.subheadline.weight(isSelected ? .semibold : .regular))
                     .lineLimit(AdminStyle.Text.tileNameLineLimit)
@@ -145,7 +148,7 @@ struct BackdropTile: View {
             }
         }
         .accessibilityLabel(backdrop.name)
-        .accessibilityValue(backdrop.isDeletable ? "Imported" : backdrop.category.displayName)
+        .accessibilityValue(accessibilityValue)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .accessibilityActions {
             if let onDelete { Button("Delete", action: onDelete) }
@@ -158,15 +161,23 @@ struct BackdropTile: View {
                           lineWidth: isSelected ? Constants.Setup.selectionRingWidth : AdminStyle.Size.borderWidth)
     }
 
-    @ViewBuilder private var checkmark: some View {
-        if isSelected {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.title2)
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(.white, Color.accentColor)
+    @ViewBuilder private var numberBadge: some View {
+        if let selectionNumber {
+            Text("\(selectionNumber)")
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(.white)
+                .frame(minWidth: AdminStyle.Size.selectionBadge, minHeight: AdminStyle.Size.selectionBadge)
+                .background(Circle().fill(Color.accentColor))
+                .overlay(Circle().strokeBorder(.white, lineWidth: AdminStyle.Size.borderWidth))
                 .padding(AdminStyle.Spacing.small)
                 .accessibilityHidden(true)
         }
+    }
+
+    private var accessibilityValue: String {
+        let kind = backdrop.isDeletable ? "Imported" : backdrop.category.displayName
+        guard let selectionNumber else { return kind }
+        return selectionNumber == 1 ? "\(kind), number 1, the default" : "\(kind), number \(selectionNumber)"
     }
 }
 

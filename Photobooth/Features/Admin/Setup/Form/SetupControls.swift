@@ -27,21 +27,25 @@ struct SetupCard<Content: View>: View {
 }
 
 /// A labelled text field with a large hit area, an optional caption, and an inline error.
+/// With `lineLimit` above 1 it grows downwards and Return starts a new line.
 struct SetupTextField<Accessory: View>: View {
     let label: String
     let placeholder: String
     @Binding var text: String
     var caption: String?
     var error: String?
+    var lineLimit = 1
     @ViewBuilder var accessory: () -> Accessory
 
     var body: some View {
         VStack(alignment: .leading, spacing: AdminStyle.Spacing.small) {
             Text(label).font(.headline)
-            TextField(placeholder, text: $text)
+            TextField(placeholder, text: $text, axis: lineLimit > 1 ? .vertical : .horizontal)
+                .lineLimit(1...max(lineLimit, 1))
                 .font(.title3)
                 .textInputAutocapitalization(.words)
                 .padding(.horizontal, AdminStyle.Spacing.regular)
+                .padding(.vertical, lineLimit > 1 ? AdminStyle.Spacing.medium : 0)
                 .frame(minHeight: Constants.Setup.fieldMinHeight)
                 .background(
                     RoundedRectangle(cornerRadius: Constants.Setup.fieldCornerRadius)
@@ -66,8 +70,10 @@ struct SetupTextField<Accessory: View>: View {
 }
 
 extension SetupTextField where Accessory == EmptyView {
-    init(label: String, placeholder: String, text: Binding<String>, caption: String? = nil, error: String? = nil) {
-        self.init(label: label, placeholder: placeholder, text: text, caption: caption, error: error) { EmptyView() }
+    init(label: String, placeholder: String, text: Binding<String>, caption: String? = nil, error: String? = nil,
+         lineLimit: Int = 1) {
+        self.init(label: label, placeholder: placeholder, text: text, caption: caption, error: error,
+                  lineLimit: lineLimit) { EmptyView() }
     }
 }
 

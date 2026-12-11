@@ -2,10 +2,18 @@ import UIKit
 
 /// Builds the strip image. Behind a protocol so the guest flow can use a fast fake in tests.
 protocol StripComposing: Sendable {
-    /// Draws `background` (the session's backdrop, aspect-filled across the whole strip; the
-    /// built-in gradient when `nil`), then `photos` stacked down the middle, then `eventName`
-    /// (bold) and `date` (long format) on a white footer plate.
-    func compose(photos: [UIImage], eventName: String, date: Date, background: UIImage?) -> UIImage
+    /// Draws `background` (a backdrop, aspect-filled across the whole strip; the built-in gradient
+    /// when `nil`), then `photos` stacked down the middle, then the caption straight onto the
+    /// artwork: `eventName` (one title line per line of text, bold) and `date` (long format) in
+    /// `font`. `scale` below 1 renders a smaller image of the same layout, for previews.
+    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, background: UIImage?, scale: CGFloat) -> UIImage
+}
+
+extension StripComposing {
+    /// Full size, standard font.
+    func compose(photos: [UIImage], eventName: String, date: Date, background: UIImage?) -> UIImage {
+        compose(photos: photos, eventName: eventName, date: date, font: .system, background: background, scale: 1)
+    }
 }
 
 /// The real strip renderer. Pure: same input, same output; no side effects.
@@ -18,18 +26,39 @@ struct StripComposer: StripComposing {
         self.timeZone = timeZone
     }
 
-    func compose(photos: [UIImage], eventName: String, date: Date, background: UIImage?) -> UIImage {
-        let layout = StripLayout(frameCount: photos.count)
+    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, background: UIImage?, scale: CGFloat) -> UIImage {
+        let caption = self.caption(eventName: eventName, date: date, font: font)
+        let title = caption.fittedTitle(width: Self.titleWidth)
+        let layout = StripLayout(frameCount: photos.count, titleLineCount: title.lines.count)
+        let art = background.flatMap { $0.size.width > 0 && $0.size.height > 0 ? $0 : nil } ?? GradientBackdrop.uiImage()
+        let artRect = aspectFillRect(for: art.size, in: layout.canvasRect)
+        let luminance = BackgroundLuminance.mean(of: art, drawnIn: artRect, region: layout.footerRect)
+        let tone = luminance.map(CaptionTone.init(backgroundLuminance:)) ?? .lightText
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
+        format.scale = scale > 0 ? scale : 1
         format.opaque = true
         return UIGraphicsImageRenderer(size: layout.canvasSize, format: format).image { context in
-            drawBackground(background, in: layout.canvasRect, context: context.cgContext)
+            drawBackground(art, in: layout.canvasRect, artRect: artRect, context: context.cgContext)
             for (photo, rect) in zip(photos, layout.frameRects) {
                 draw(photo, in: rect, context: context.cgContext)
             }
-            drawFooter(eventName: eventName, date: date, in: layout.footerRect, context: context.cgContext)
+            CaptionRenderer(caption: caption, title: title, tone: tone).draw(in: layout.footerRect, context: context.cgContext)
         }
+    }
+
+    /// Width available to a title line.
+    static let titleWidth = Constants.Strip.frameWidth - 2 * Constants.Strip.footerTextInset
+
+    /// The caption for an event name (line breaks separate title lines) and date.
+    func caption(eventName: String, date: Date, font: CaptionFont) -> StripCaption {
+        let lines = eventName.components(separatedBy: .newlines).map(\.trimmed).filter { !$0.isEmpty }
+        return StripCaption(titleLines: lines, dateText: formattedDate(date), font: font)
+    }
+
+    /// The strip's pixel size at full scale for this title, e.g. 1180×4400 for 3 photos and one line.
+    func canvasSize(photoCount: Int, eventName: String, font: CaptionFont) -> CGSize {
+        let title = caption(eventName: eventName, date: Date(), font: font).fittedTitle(width: Self.titleWidth)
+        return StripLayout(frameCount: photoCount, titleLineCount: title.lines.count).canvasSize
     }
 
     /// The footer date text, e.g. "December 10, 2026".
@@ -42,15 +71,14 @@ struct StripComposer: StripComposing {
         return formatter.string(from: date)
     }
 
-    /// The artwork across the whole canvas. A missing or empty image falls back to the built-in
-    /// gradient, so a strip is never blank.
-    private func drawBackground(_ background: UIImage?, in canvas: CGRect, context: CGContext) {
+    /// The artwork across the whole canvas (the caller substitutes the built-in gradient for a
+    /// missing or empty image, so a strip is never blank).
+    private func drawBackground(_ art: UIImage, in canvas: CGRect, artRect: CGRect, context: CGContext) {
         UIColor.white.setFill()
         context.fill(canvas)
-        let art = background.flatMap { $0.size.width > 0 && $0.size.height > 0 ? $0 : nil } ?? GradientBackdrop.uiImage()
         context.saveGState()
         context.clip(to: canvas)
-        art.draw(in: aspectFillRect(for: art.size, in: canvas))
+        art.draw(in: artRect)
         context.restoreGState()
     }
 
@@ -69,48 +97,5 @@ struct StripComposer: StripComposing {
         context.clip(to: rect)
         photo.draw(in: aspectFillRect(for: photo.size, in: rect))
         context.restoreGState()
-    }
-
-    /// Event name and date on a white rounded plate, legible over any backdrop.
-    private func drawFooter(eventName: String, date: Date, in rect: CGRect, context: CGContext) {
-        let plate = UIBezierPath(roundedRect: rect, cornerRadius: Constants.Strip.footerCornerRadius)
-        context.saveGState()
-        context.setShadow(
-            offset: CGSize(width: 0, height: Constants.Strip.photoShadowOffset),
-            blur: Constants.Strip.photoShadowBlur,
-            color: UIColor.black.withAlphaComponent(Constants.Strip.photoShadowOpacity).cgColor)
-        UIColor.white.setFill()
-        plate.fill()
-        context.restoreGState()
-
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.alignment = .center
-        paragraph.lineBreakMode = .byTruncatingTail
-        let textRect = rect.insetBy(dx: Constants.Strip.footerTextInset, dy: 0)
-        let name = NSAttributedString(string: eventName, attributes: [
-            .font: Self.nameFont(for: eventName, fitting: textRect.width),
-            .foregroundColor: UIColor.black,
-            .paragraphStyle: paragraph,
-        ])
-        let dateText = NSAttributedString(string: formattedDate(date), attributes: [
-            .font: UIFont.systemFont(ofSize: Constants.Strip.dateFontSize, weight: .regular),
-            .foregroundColor: UIColor.darkGray,
-            .paragraphStyle: paragraph,
-        ])
-        let nameHeight = ceil(name.size().height)
-        let dateHeight = ceil(dateText.size().height)
-        let top = rect.midY - (nameHeight + Constants.Strip.footerLineSpacing + dateHeight) / 2
-        name.draw(in: CGRect(x: textRect.minX, y: top, width: textRect.width, height: nameHeight))
-        let dateTop = top + nameHeight + Constants.Strip.footerLineSpacing
-        dateText.draw(in: CGRect(x: textRect.minX, y: dateTop, width: textRect.width, height: dateHeight))
-    }
-
-    /// The bold name font, shrunk (down to `eventNameMinFontSize`) so the name fits on one line.
-    static func nameFont(for name: String, fitting width: CGFloat) -> UIFont {
-        let base = UIFont.systemFont(ofSize: Constants.Strip.eventNameFontSize, weight: .bold)
-        let natural = (name as NSString).size(withAttributes: [.font: base]).width
-        guard natural > width, natural > 0 else { return base }
-        let size = max(Constants.Strip.eventNameMinFontSize, (Constants.Strip.eventNameFontSize * width / natural).rounded(.down))
-        return UIFont.systemFont(ofSize: size, weight: .bold)
     }
 }
