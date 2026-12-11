@@ -328,16 +328,16 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = DX695CVR8D;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Photobooth-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Photobooth;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Photobooth uses the front camera to take your photos and place you on the backdrop.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Photobooth saves every photo and strip to the event album in Photos.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photobooth creates the event album in Photos and adds each photo and strip to it.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
-				INFOPLIST_FILE = "Config/Photobooth-Info.plist";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIRequiresFullScreen = YES;
@@ -349,7 +349,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.photobooth.app;
+				PRODUCT_BUNDLE_IDENTIFIER = "net.na-consulting.photobooth.kiosk";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -366,16 +366,16 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = DX695CVR8D;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Photobooth-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Photobooth;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Photobooth uses the front camera to take your photos and place you on the backdrop.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Photobooth saves every photo and strip to the event album in Photos.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Photobooth creates the event album in Photos and adds each photo and strip to it.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
-				INFOPLIST_FILE = "Config/Photobooth-Info.plist";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIRequiresFullScreen = YES;
@@ -387,7 +387,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.photobooth.app;
+				PRODUCT_BUNDLE_IDENTIFIER = "net.na-consulting.photobooth.kiosk";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
