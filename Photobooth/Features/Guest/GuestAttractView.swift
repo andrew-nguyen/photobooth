@@ -1,8 +1,11 @@
 import SwiftUI
 
-/// Attract screen content, drawn over the live preview: event name up top, one huge Start button.
+/// Attract screen content, drawn over the live preview: event name up top (in the session's
+/// caption font, so it matches the strips), one huge Start button.
 struct GuestAttractView: View {
     let eventName: String
+    /// The session's caption font; the event name is lettered in its title face.
+    var font: CaptionFont = .system
     let photoCount: Int
     /// Plain-language camera problem, shown above the button when the preview can't start.
     let cameraProblem: String?
@@ -19,7 +22,7 @@ struct GuestAttractView: View {
     var body: some View {
         VStack(spacing: GuestStyle.Layout.sectionSpacing) {
             Text(eventName)
-                .font(.guest(eventNameSize, weight: .heavy))
+                .font(Font(font.titleFont(size: eventNameSize)))
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(GuestStyle.TypeScale.minimumScaleFactor)
                 .foregroundStyle(.white)
@@ -64,6 +67,6 @@ struct GuestAttractView: View {
 #Preview("Attract", traits: .portrait) {
     ZStack {
         GuestBackground()
-        GuestAttractView(eventName: "Maya's 30th Birthday", photoCount: 3, cameraProblem: nil, onStart: {})
+        GuestAttractView(eventName: "Maya's 30th Birthday", font: .snellRoundhand, photoCount: 3, cameraProblem: nil, onStart: {})
     }
 }

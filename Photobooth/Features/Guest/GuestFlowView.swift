@@ -75,7 +75,7 @@ struct GuestFlowView: View {
         switch model.state {
         case .attract:
             GuestAttractView(
-                eventName: model.session.eventNameSingleLine, photoCount: model.session.photoCount,
+                eventName: model.session.eventNameSingleLine, font: model.session.captionFont, photoCount: model.session.photoCount,
                 cameraProblem: camera?.health.problemMessage, isStartEnabled: model.isCameraReady,
                 onStart: { model.start() })
         case let .countdown(shot, total, secondsRemaining):

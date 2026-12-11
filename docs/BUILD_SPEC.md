@@ -124,7 +124,7 @@ Tools/         GenerateBackdrops.swift (macOS script that renders the backdrop a
 
 With more than one session background: `… → composing → choosing (strip carousel) → composing → send → done → attract`
 
-- **Attract**: live camera preview (plain, mirrored) full screen, event name, one very large Start button.
+- **Attract**: live camera preview (plain, mirrored) full screen, event name (in the session's caption font), one very large Start button.
 - **Countdown**: big number in the top third, directly under the "Photo i of N" pill, so the centre and lower two-thirds (faces) stay clear. At zero: white flash, shutter haptic/sound, 1 s freeze of the captured shot.
 - **Cancel** (countdown screens): a Cancel button at the bottom edge stops the shoot and returns to the start screen.
   Photos already taken that turn are discarded and nothing is saved. It is not offered once the last photo is taken.
