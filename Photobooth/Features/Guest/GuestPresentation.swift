@@ -45,7 +45,12 @@ enum GuestCopy {
     static let composing = "Making your strip…"
     static let reviewTitle = "Looking good!"
     static let carouselTitle = "Tap the strip you like"
-    static let stripOptionHint = "Picks this strip and moves on to sending it"
+    static let stripOptionHint = "Shows this strip larger so you can confirm it"
+    static let confirmStripTitle = "This one?"
+    static let confirmStripButton = "Use this strip"
+    static let confirmStripHint = "Saves this strip and moves on to sending it"
+    static let backToStripsButton = "Back"
+    static let backToStripsHint = "Returns to the other strips"
 
     static func stripOption(index: Int, total: Int) -> String {
         "Photo strip, background \(index) of \(total)"

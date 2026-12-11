@@ -32,6 +32,7 @@ struct GuestFlowView: View {
         .environment(\.colorScheme, .dark)
         .dynamicTypeSize(...GuestStyle.TypeScale.maxDynamicType)
         .animation(GuestStyle.Motion.screenChange, value: screen)
+        .animation(GuestStyle.Motion.screenChange, value: model.proposedStripID)
         .onChange(of: model.contactInput) { model.registerInteraction() }
         .onChange(of: camera?.health) { _, health in model.setCameraReady(health?.problemMessage == nil) }
         .onChange(of: scenePhase) { _, phase in
@@ -88,9 +89,17 @@ struct GuestFlowView: View {
                 strip: set.strip, canRetake: model.canRetake,
                 onSend: { model.chooseSend() }, onRetake: { model.retake() })
         case .choosing(let choices):
-            GuestStripCarouselView(
-                options: choices.options, canRetake: model.canRetake,
-                onPick: { model.chooseStrip(backdropID: $0.backdropID) }, onRetake: { model.retake() })
+            if let proposed = choices.options.first(where: { $0.backdropID == model.proposedStripID }) {
+                GuestStripConfirmView(
+                    strip: proposed.preview,
+                    onConfirm: { model.confirmProposedStrip() }, onBack: { model.cancelProposedStrip() })
+                    .transition(.opacity)
+            } else {
+                GuestStripCarouselView(
+                    options: choices.options, canRetake: model.canRetake,
+                    onPick: { model.proposeStrip(backdropID: $0.backdropID) }, onRetake: { model.retake() })
+                    .transition(.opacity)
+            }
         case .send:
             GuestSendView(
                 kind: model.contactKind, contact: $model.contactInput, isContactValid: model.isContactValid,

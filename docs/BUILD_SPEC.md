@@ -55,8 +55,8 @@ Tools/         GenerateBackdrops.swift (macOS script that renders the backdrop a
     Everywhere else (album name, start screen, message subject) it is used on one line (`eventNameSingleLine`).
   - `backdropIDs` is the ordered set of strip backgrounds guests choose from; the first is the default
     (`backdropID`). Sessions saved with a single `backdropID` load as a set of one.
-  - `captionFont` (`CaptionFont`): one of ten fonts that ship with iPadOS (Standard, Rounded, Avenir Next, Futura,
-    Serif, Didot, Copperplate, Typewriter, Marker, Noteworthy). Missing or unknown values load as Standard.
+  - `captionFont` (`CaptionFont`): one of fourteen fonts that ship with iPadOS (San Francisco, SF Rounded, Avenir Next, Futura,
+    New York, Didot, Copperplate, American Typewriter, Marker Felt, Noteworthy, Snell Roundhand, Savoye, Chalkduster, Party). Missing or unknown values load as San Francisco.
   - Has a `validated()`/validation errors API (non-empty event and album names, at least one background, ranges clamped,
     blank title lines and repeated backgrounds dropped).
 - `Backdrop`: `id`, `name`, `category` (`holidays`, `birthday`, `anniversary`, `custom`), image location (bundled file name or imported file URL).
@@ -124,12 +124,13 @@ With more than one session background: `… → composing → choosing (strip ca
 - **Review** (session with one background): the finished strip, buttons **Send** and **Retake** (one retake of the whole set per turn; button hides after use).
 - **Strip carousel** (session with two or more backgrounds; replaces Review): the guest's strip on every session
   background, side by side in the admin's order, scrolling left and right with about three visible at once.
-  **Tapping a strip picks it and goes straight to Send.** **Retake** sits under the carousel (once per turn).
+  **Tapping a strip shows it large with "Use this strip" and "Back"**: confirming composes and saves it and goes to
+  Send; Back returns to the carousel. **Retake** sits under the carousel (once per turn).
   Guests never choose a background before the photos.
 - **Send**: segmented choice **Text / Email**, one field; Text uses a large in-app number pad (0–9, +, delete; keys ≥ 88 pt), Email the system email keyboard; **Send** (disabled until valid) and **Skip**. Send opens the compose sheet.
 - **Done**: "Thanks!" and auto-return to Attract after 5 s.
 - **Saving with a carousel**: the photos are saved as soon as they are all taken; the full-size strip is composed and
-  saved when the guest taps one. If they retake, walk away (idle reset) or the session changes instead, the strip is
+  saved when the guest confirms one. If they retake, walk away (idle reset) or the session changes instead, the strip is
   saved on the default (first) background, so every set of photos always has a strip in the album.
 - **Saving**: every individual photo and the strip are saved to the session album as soon as the strip is composed, sent or not; retaken sets are saved too, and a set whose photos were all taken is saved even if the turn is reset meanwhile. A save failure shows a non-blocking banner (kept until dismissed; a slower earlier save can't overwrite it) and is logged; the guest flow continues.
 - **Idle reset**: 60 s with no touch on any non-attract screen returns to Attract (not while a compose sheet is open or a countdown is running).

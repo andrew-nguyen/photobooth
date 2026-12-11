@@ -166,3 +166,60 @@ struct GuestStripChoiceTests {
 final class Clock {
     var now = Date(timeIntervalSince1970: 1_000_000)
 }
+
+extension GuestStripChoiceTests {
+    // MARK: Confirming the tapped strip
+
+    @Test func tappingAStripAsksForConfirmationWithoutSavingIt() async throws {
+        let model = makeModel()
+        _ = try await runToChoosing(model)
+        model.proposeStrip(backdropID: "snow")
+        #expect(model.proposedStripID == "snow")
+        if case .choosing = model.state {} else { Issue.record("should stay on the carousel state") }
+        #expect(saver.saved.isEmpty)
+        #expect(composer.calls.count == 3, "nothing is composed full size before confirming")
+    }
+
+    @Test func backReturnsToTheCarousel() async throws {
+        let model = makeModel()
+        _ = try await runToChoosing(model)
+        model.proposeStrip(backdropID: "snow")
+        model.cancelProposedStrip()
+        #expect(model.proposedStripID == nil)
+        if case .choosing = model.state {} else { Issue.record("should stay on the carousel state") }
+        #expect(model.canRetake)
+    }
+
+    @Test func confirmingComposesTheProposedStripAndGoesToSend() async throws {
+        let model = makeModel()
+        _ = try await runToChoosing(model)
+        model.proposeStrip(backdropID: "gold")
+        model.confirmProposedStrip()
+        await model.flowTask?.value
+        await model.saveTask?.value
+        if case .send = model.state {} else { Issue.record("expected send, got \(model.state)") }
+        #expect(model.proposedStripID == nil)
+        #expect(composer.calls.last == .init(scale: 1, backgroundWidth: 13, font: .didot))
+    }
+
+    @Test func unknownStripAndConfirmWithoutProposalAreIgnored() async throws {
+        let model = makeModel()
+        _ = try await runToChoosing(model)
+        model.proposeStrip(backdropID: "nope")
+        #expect(model.proposedStripID == nil)
+        model.confirmProposedStrip()
+        if case .choosing = model.state {} else { Issue.record("should stay on the carousel state") }
+    }
+
+    @Test func resetWhileConfirmingClearsTheProposalAndSavesTheDefaultStrip() async throws {
+        let model = makeModel()
+        _ = try await runToChoosing(model)
+        model.proposeStrip(backdropID: "snow")
+        model.reset()
+        await model.pendingStripTask?.value
+        await model.saveTask?.value
+        #expect(model.proposedStripID == nil)
+        #expect(model.state == .attract)
+        #expect(composer.calls.last == .init(scale: 1, backgroundWidth: 11, font: .didot))
+    }
+}

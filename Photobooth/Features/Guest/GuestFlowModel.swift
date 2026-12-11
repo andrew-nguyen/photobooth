@@ -23,6 +23,8 @@ final class GuestFlowModel {
         default: false
         }
     }
+    /// The carousel strip the guest tapped and is being asked to confirm; nil while browsing.
+    private(set) var proposedStripID: String?
     /// Save status for the host-facing banner. A failure stays until dismissed (across turns);
     /// a save only reports success if it is still the latest save.
     private(set) var saveStatus: SaveStatus = .idle
@@ -83,7 +85,27 @@ final class GuestFlowModel {
         runCaptureSequence()
     }
 
-    /// The guest tapped a strip in the carousel: compose it full size, save it, go to Send.
+    /// The guest tapped a strip in the carousel: show it large and ask them to confirm.
+    func proposeStrip(backdropID: String) {
+        guard case .choosing(let choices) = state,
+              choices.options.contains(where: { $0.backdropID == backdropID }) else { return }
+        registerInteraction()
+        proposedStripID = backdropID
+    }
+
+    /// Back from the confirmation to the carousel.
+    func cancelProposedStrip() {
+        registerInteraction()
+        proposedStripID = nil
+    }
+
+    /// The guest confirmed the proposed strip.
+    func confirmProposedStrip() {
+        guard let proposedStripID else { return }
+        chooseStrip(backdropID: proposedStripID)
+    }
+
+    /// Compose the picked strip full size, save it, go to Send.
     func chooseStrip(backdropID: String) {
         guard case .choosing(let choices) = state,
               choices.options.contains(where: { $0.backdropID == backdropID }) else { return }
@@ -196,6 +218,7 @@ final class GuestFlowModel {
 
     func transition(to next: GuestFlowState) {
         state = next
+        proposedStripID = nil
         registerInteraction()
     }
 

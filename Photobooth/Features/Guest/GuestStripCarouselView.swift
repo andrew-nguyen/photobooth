@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The guest's strip on every session background, side by side and scrolling left and right
-/// (several are visible at once). Tapping a strip picks it and goes straight to Send. Retake sits
+/// (several are visible at once). Tapping a strip asks the guest to confirm it. Retake sits
 /// underneath while it is still available.
 struct GuestStripCarouselView: View {
     let options: [StripOption]

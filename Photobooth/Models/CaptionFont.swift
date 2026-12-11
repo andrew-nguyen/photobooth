@@ -1,7 +1,8 @@
 import UIKit
 
 /// The typeface for a session's strip caption (title and date). Every case ships with iPadOS,
-/// so nothing is bundled. The title uses the family's bold face, the date its regular face.
+/// so nothing is bundled. The title uses the family's bold face, the date its regular face
+/// (decorative fonts with a single face use it for both).
 enum CaptionFont: String, Codable, CaseIterable, Identifiable, Sendable {
     case system
     case rounded
@@ -13,22 +14,30 @@ enum CaptionFont: String, Codable, CaseIterable, Identifiable, Sendable {
     case americanTypewriter
     case markerFelt
     case noteworthy
+    case snellRoundhand
+    case savoye
+    case chalkduster
+    case party
 
     var id: String { rawValue }
 
-    /// Name shown to the admin in Setup.
+    /// The font's own name, shown to the admin in Setup lettered in that font.
     var displayName: String {
         switch self {
-        case .system: "Standard"
-        case .rounded: "Rounded"
+        case .system: "San Francisco"
+        case .rounded: "SF Rounded"
         case .avenirNext: "Avenir Next"
         case .futura: "Futura"
-        case .serif: "Serif"
+        case .serif: "New York"
         case .didot: "Didot"
         case .copperplate: "Copperplate"
-        case .americanTypewriter: "Typewriter"
-        case .markerFelt: "Marker"
+        case .americanTypewriter: "American Typewriter"
+        case .markerFelt: "Marker Felt"
         case .noteworthy: "Noteworthy"
+        case .snellRoundhand: "Snell Roundhand"
+        case .savoye: "Savoye"
+        case .chalkduster: "Chalkduster"
+        case .party: "Party"
         }
     }
 
@@ -62,6 +71,11 @@ enum CaptionFont: String, Codable, CaseIterable, Identifiable, Sendable {
         case .americanTypewriter: ("AmericanTypewriter-Bold", "AmericanTypewriter")
         case .markerFelt: ("MarkerFelt-Wide", "MarkerFelt-Thin")
         case .noteworthy: ("Noteworthy-Bold", "Noteworthy-Light")
+        case .snellRoundhand: ("SnellRoundhand-Black", "SnellRoundhand-Bold")
+        // The next three have a single face, used for both the title and the date.
+        case .savoye: ("SavoyeLetPlain", "SavoyeLetPlain")
+        case .chalkduster: ("Chalkduster", "Chalkduster")
+        case .party: ("PartyLetPlain", "PartyLetPlain")
         case .system, .rounded, .serif: ("", "")
         }
     }
