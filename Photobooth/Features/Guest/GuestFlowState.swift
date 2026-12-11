@@ -50,6 +50,8 @@ struct GuestFlowDependencies {
     var contactValidator = ContactValidator()
     /// The strip background for a session's backdrop id (`nil` → the composer's built-in gradient).
     var stripBackground: @MainActor (String) -> UIImage? = { _ in nil }
+    /// How that background is fitted to the strip.
+    var stripBackgroundFit: @MainActor (String) -> BackdropFit = { _ in .fill }
     /// Current time; drives the idle timeout.
     var now: @MainActor () -> Date = Date.init
     /// Waits for a duration; throws `CancellationError` when the flow is reset.

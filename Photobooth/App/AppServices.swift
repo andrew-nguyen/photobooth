@@ -59,6 +59,9 @@ final class AppServices {
             contactValidator: contactValidator,
             stripBackground: { [backdropLibrary] id in
                 backdropLibrary.uiImage(for: id) ?? backdropLibrary.uiImage(for: backdropLibrary.defaultBackdrop.id)
+            },
+            stripBackgroundFit: { [backdropLibrary] id in
+                (backdropLibrary.backdrop(id: id) ?? backdropLibrary.defaultBackdrop).fit
             }
         )
     }

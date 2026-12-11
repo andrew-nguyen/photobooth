@@ -11,13 +11,14 @@ final class ScaleRecordingComposer: StripComposing, @unchecked Sendable {
         /// Width of the background image, which the tests use to tell backgrounds apart.
         let backgroundWidth: CGFloat?
         let font: CaptionFont
+        var fit: BackdropFit = .fill
     }
 
     private let state = OSAllocatedUnfairLock(initialState: [Call]())
     var calls: [Call] { state.withLock { $0 } }
 
-    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, background: UIImage?, scale: CGFloat) -> UIImage {
-        state.withLock { $0.append(Call(scale: scale, backgroundWidth: background?.size.width, font: font)) }
+    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, artwork: StripArtwork?, scale: CGFloat) -> UIImage {
+        state.withLock { $0.append(Call(scale: scale, backgroundWidth: artwork?.image.size.width, font: font, fit: artwork?.fit ?? .fill)) }
         return FakePhotoCapturer.solidImage(size: CGSize(width: 10, height: 30), color: .white)
     }
 }
@@ -168,6 +169,23 @@ final class Clock {
 }
 
 extension GuestStripChoiceTests {
+    @Test func eachStripIsComposedWithItsBackgroundsFit() async throws {
+        let session = SessionConfig(eventName: "Gala", albumName: "Gala Album", photoCount: 1,
+                                    countdownSeconds: 1, backdropIDs: ["roses", "snow"])
+        let model = GuestFlowModel(session: session, dependencies: GuestFlowDependencies(
+            capturer: FakePhotoCapturer(), stripComposer: composer, photoSaver: saver,
+            composeAvailability: FakeComposeAvailability(),
+            stripBackground: { _ in FakePhotoCapturer.solidImage(size: CGSize(width: 9, height: 16), color: .brown) },
+            stripBackgroundFit: { $0 == "snow" ? .frame : .fill },
+            sleep: { _ in await Task.yield(); try Task.checkCancellation() }))
+        _ = try await runToChoosing(model)
+        #expect(composer.calls.map(\.fit) == [.fill, .frame])
+        model.chooseStrip(backdropID: "snow")
+        await model.flowTask?.value
+        #expect(composer.calls.last?.fit == .frame)
+        #expect(composer.calls.last?.scale == 1)
+    }
+
     // MARK: Confirming the tapped strip
 
     @Test func tappingAStripAsksForConfirmationWithoutSavingIt() async throws {

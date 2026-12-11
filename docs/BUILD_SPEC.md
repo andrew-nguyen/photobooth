@@ -93,6 +93,11 @@ Tools/         GenerateBackdrops.swift (macOS script that renders the backdrop a
   loaded), then N portrait **3:4** photos stacked down the middle, each with an 8 px white keyline and a soft shadow,
   then the **caption drawn straight onto the artwork** (no panel): the title (bold face, up to 3 lines) and the
   long-format date (regular face) in the session's font.
+  - **Background fit** (`StripArtwork`, `BackdropFit`): `fill` (default) enlarges the art until it covers the strip,
+    cropping the sides. `frame`, for border artwork with an open centre, scales the art to the strip's width so both
+    side borders show, keeps the top and bottom of the art whole, and repeats the band between them an odd number of
+    times with every other copy mirrored (`FramedArtworkLayout`), so nothing is stretched and no join shows. Set per
+    backdrop with `"fit": "frame"` in `backdrops.json`; imported backgrounds always fill.
   - **Caption colour** is automatic: the artwork behind the caption is averaged (`BackgroundLuminance`) and the text is
     white or near-black, whichever has the higher contrast (`CaptionTone`). Every line gets an outline and a soft
     shadow in the opposite tone (`Constants.Caption`).
@@ -165,6 +170,8 @@ Rendered by `Tools/GenerateBackdrops.swift` (run on macOS with `swift Tools/Gene
 ```json
 [{ "id": "christmas-snow", "name": "Snowy Christmas", "category": "holidays", "file": "backdrop-christmas-snow.jpg" }]
 ```
+
+An entry may add `"fit": "frame"` (see Background fit above); the 14 `rustic-*` backdrops (941×1672) do.
 
 Categories: `holidays`, `birthday`, `anniversary`. The art is aspect-filled behind the whole strip; it shows in the
 taller top margin, the side margins and the gaps between photos (the existing images were drawn for an earlier

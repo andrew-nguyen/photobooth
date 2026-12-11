@@ -2,14 +2,20 @@ import UIKit
 
 /// Builds the strip image. Behind a protocol so the guest flow can use a fast fake in tests.
 protocol StripComposing: Sendable {
-    /// Draws `background` (a backdrop, aspect-filled across the whole strip; the built-in gradient
-    /// when `nil`), then `photos` stacked down the middle, then the caption straight onto the
+    /// Draws `artwork` (a backdrop fitted across the whole strip; the built-in gradient when
+    /// `nil`), then `photos` stacked down the middle, then the caption straight onto the
     /// artwork: `eventName` (one title line per line of text, bold) and `date` (long format) in
     /// `font`. `scale` below 1 renders a smaller image of the same layout, for previews.
-    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, background: UIImage?, scale: CGFloat) -> UIImage
+    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, artwork: StripArtwork?, scale: CGFloat) -> UIImage
 }
 
 extension StripComposing {
+    /// A background that fills the strip.
+    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, background: UIImage?, scale: CGFloat) -> UIImage {
+        compose(photos: photos, eventName: eventName, date: date, font: font,
+                artwork: background.map { StripArtwork(image: $0) }, scale: scale)
+    }
+
     /// Full size, standard font.
     func compose(photos: [UIImage], eventName: String, date: Date, background: UIImage?) -> UIImage {
         compose(photos: photos, eventName: eventName, date: date, font: .system, background: background, scale: 1)
@@ -26,19 +32,21 @@ struct StripComposer: StripComposing {
         self.timeZone = timeZone
     }
 
-    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, background: UIImage?, scale: CGFloat) -> UIImage {
+    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, artwork: StripArtwork?, scale: CGFloat) -> UIImage {
         let caption = self.caption(eventName: eventName, date: date, font: font)
         let title = caption.fittedTitle(width: Self.titleWidth)
         let layout = StripLayout(frameCount: photos.count, titleLineCount: title.lines.count)
-        let art = background.flatMap { $0.size.width > 0 && $0.size.height > 0 ? $0 : nil } ?? GradientBackdrop.uiImage()
-        let artRect = aspectFillRect(for: art.size, in: layout.canvasRect)
-        let luminance = BackgroundLuminance.mean(of: art, drawnIn: artRect, region: layout.footerRect)
+        let art = artwork.flatMap { $0.image.size.width > 0 && $0.image.size.height > 0 ? $0 : nil }
+            ?? StripArtwork(image: GradientBackdrop.uiImage())
+        let luminance = BackgroundLuminance.mean(in: layout.footerRect) { art.draw(in: layout.canvasRect) }
         let tone = luminance.map(CaptionTone.init(backgroundLuminance:)) ?? .lightText
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale > 0 ? scale : 1
         format.opaque = true
         return UIGraphicsImageRenderer(size: layout.canvasSize, format: format).image { context in
-            drawBackground(art, in: layout.canvasRect, artRect: artRect, context: context.cgContext)
+            UIColor.white.setFill()
+            context.fill(layout.canvasRect)
+            art.draw(in: layout.canvasRect)
             for (photo, rect) in zip(photos, layout.frameRects) {
                 draw(photo, in: rect, context: context.cgContext)
             }
@@ -69,17 +77,6 @@ struct StripComposer: StripComposing {
         formatter.dateStyle = .long
         formatter.timeStyle = .none
         return formatter.string(from: date)
-    }
-
-    /// The artwork across the whole canvas (the caller substitutes the built-in gradient for a
-    /// missing or empty image, so a strip is never blank).
-    private func drawBackground(_ art: UIImage, in canvas: CGRect, artRect: CGRect, context: CGContext) {
-        UIColor.white.setFill()
-        context.fill(canvas)
-        context.saveGState()
-        context.clip(to: canvas)
-        art.draw(in: artRect)
-        context.restoreGState()
     }
 
     /// The photo with a soft shadow and a thin white keyline, so it separates from busy artwork.

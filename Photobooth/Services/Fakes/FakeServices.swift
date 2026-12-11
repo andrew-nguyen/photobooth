@@ -118,7 +118,7 @@ final class FakePhotoCapturer: PhotoCapturer, @unchecked Sendable {
 
 /// `StripComposing` that returns a tiny image without drawing the real layout.
 struct FakeStripComposer: StripComposing {
-    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, background: UIImage?, scale: CGFloat) -> UIImage {
+    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, artwork: StripArtwork?, scale: CGFloat) -> UIImage {
         FakePhotoCapturer.solidImage(size: CGSize(width: 10, height: 10 * max(photos.count, 1)), color: .white)
     }
 }

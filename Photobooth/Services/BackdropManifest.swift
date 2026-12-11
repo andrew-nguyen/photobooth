@@ -31,7 +31,8 @@ enum BackdropManifest {
               let category = BackdropCategory(rawValue: entry.category), category != .custom,
               fileExists(entry.file) else { return nil }
         let name = entry.name.trimmed.isEmpty ? entry.id : entry.name
-        return Backdrop(id: entry.id, name: name, category: category, source: .bundled(fileName: entry.file))
+        let fit = entry.fit.flatMap(BackdropFit.init(rawValue:)) ?? .fill
+        return Backdrop(id: entry.id, name: name, category: category, source: .bundled(fileName: entry.file), fit: fit)
     }
 }
 

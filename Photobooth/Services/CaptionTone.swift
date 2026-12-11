@@ -35,6 +35,12 @@ enum BackgroundLuminance {
     /// Mean relative luminance of `image` (as drawn in `imageRect`) inside `region`, both in the
     /// same coordinate space. `nil` if the artwork can't be sampled.
     static func mean(of image: UIImage, drawnIn imageRect: CGRect, region: CGRect) -> Double? {
+        mean(in: region) { image.draw(in: imageRect) }
+    }
+
+    /// Mean relative luminance inside `region` of whatever `draw` paints (in `region`'s coordinate
+    /// space, into the current UIKit context). `nil` if it can't be sampled.
+    static func mean(in region: CGRect, draw: () -> Void) -> Double? {
         let width = Constants.Caption.toneSampleWidth
         let height = Constants.Caption.toneSampleHeight
         guard region.width > 0, region.height > 0,
@@ -47,7 +53,7 @@ enum BackgroundLuminance {
         context.scaleBy(x: CGFloat(width) / region.width, y: -CGFloat(height) / region.height)
         context.translateBy(x: -region.minX, y: -region.minY)
         UIGraphicsPushContext(context)
-        image.draw(in: imageRect)
+        draw()
         UIGraphicsPopContext()
         guard let data = context.data else { return nil }
         let pixels = data.bindMemory(to: UInt8.self, capacity: width * height * 4)

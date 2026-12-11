@@ -39,7 +39,7 @@ struct PreviewBand: View {
     private var stripInput: StripPreviewInput {
         StripPreviewInput(eventName: model.eventName, date: model.eventDate,
                           photoCount: model.photoCount, backdropID: model.backdropID,
-                          font: model.captionFont)
+                          font: model.captionFont, fit: model.selectedBackdrop?.fit ?? .fill)
     }
 
     @ViewBuilder private var livePreview: some View {

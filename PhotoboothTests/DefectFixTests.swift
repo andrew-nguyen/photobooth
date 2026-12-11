@@ -28,9 +28,9 @@ final class RecordingStripComposer: StripComposing, @unchecked Sendable {
     private let backgrounds = OSAllocatedUnfairLock(initialState: [CGSize?]())
     var backgroundSizes: [CGSize?] { backgrounds.withLock { $0 } }
 
-    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, background: UIImage?, scale: CGFloat) -> UIImage {
-        backgrounds.withLock { $0.append(background?.size) }
-        return FakeStripComposer().compose(photos: photos, eventName: eventName, date: date, background: background)
+    func compose(photos: [UIImage], eventName: String, date: Date, font: CaptionFont, artwork: StripArtwork?, scale: CGFloat) -> UIImage {
+        backgrounds.withLock { $0.append(artwork?.image.size) }
+        return FakeStripComposer().compose(photos: photos, eventName: eventName, date: date, background: artwork?.image)
     }
 }
 

@@ -7,6 +7,7 @@ struct StripPreviewInput: Equatable, Sendable {
     let photoCount: Int
     let backdropID: String
     var font: CaptionFont = .system
+    var fit: BackdropFit = .fill
 
     /// The title drawn under the photos (line breaks kept): the typed name, or a placeholder so the layout is visible.
     var displayedEventName: String {
@@ -28,7 +29,8 @@ enum StripPreviewRenderer {
         // Rendered straight at preview size: a full-size strip would be thrown away after shrinking.
         let fullHeight = StripLayout(frameCount: frames.count, titleLineCount: Constants.Strip.maxTitleLines).canvasSize.height
         return composer.compose(photos: frames, eventName: input.displayedEventName, date: input.date,
-                                font: input.font, background: background, scale: min(1, maxPixelSize / fullHeight))
+                                font: input.font,
+                                artwork: background.map { StripArtwork(image: $0, fit: input.fit) }, scale: min(1, maxPixelSize / fullHeight))
     }
 
     /// A small 3:4 stand-in photo: a neutral fill with a translucent person silhouette.

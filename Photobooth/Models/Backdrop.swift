@@ -6,6 +6,8 @@ struct Backdrop: Codable, Equatable, Hashable, Identifiable, Sendable {
     let name: String
     let category: BackdropCategory
     let source: BackdropSource
+    /// How the image is fitted to the strip.
+    var fit: BackdropFit = .fill
 
     /// Only imported backdrops can be deleted by the admin.
     var isDeletable: Bool {
@@ -20,6 +22,19 @@ struct Backdrop: Codable, Equatable, Hashable, Identifiable, Sendable {
         category: .custom,
         source: .builtInGradient
     )
+}
+
+extension Backdrop {
+    /// Hand-written so backdrops saved before `fit` existed still load (as `.fill`).
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decode(String.self, forKey: .id),
+            name: try container.decode(String.self, forKey: .name),
+            category: try container.decode(BackdropCategory.self, forKey: .category),
+            source: try container.decode(BackdropSource.self, forKey: .source),
+            fit: try container.decodeIfPresent(BackdropFit.self, forKey: .fit) ?? .fill)
+    }
 }
 
 /// Where a backdrop's image comes from.
@@ -40,4 +55,6 @@ struct BackdropManifestEntry: Codable, Equatable, Sendable {
     let name: String
     let category: String
     let file: String
+    /// `"frame"` for border artwork; omitted (or anything else) means fill.
+    var fit: String?
 }

@@ -176,6 +176,8 @@ enum Constants {
         static let footerLineSpacing: CGFloat = 20
         /// Scale of the strips in the guest carousel (half size keeps a large set of backgrounds in memory).
         static let previewScale: CGFloat = 0.5
+        /// A framed background keeps at least this share of its height intact at the top and at the bottom.
+        static let frameMinimumCapFraction: CGFloat = 0.2
         static let jpegQuality: CGFloat = 0.9
     }
 
