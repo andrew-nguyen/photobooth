@@ -16,15 +16,22 @@ final class CameraFrameSource: NSObject, FrameSource, @unchecked Sendable {
     let isSimulated = false
 
     var onFrame: (@Sendable (SourceFrame) -> Void)? {
-        get { handler.withLock { $0 } }
-        set { handler.withLock { $0 = newValue } }
+        get { handler.withLock { $0.call } }
+        set { handler.withLock { $0.call = newValue } }
     }
 
     private let session = AVCaptureSession()
     private let output = AVCaptureVideoDataOutput()
     private let sessionQueue = DispatchQueue(label: "com.photobooth.camera.session")
     private let videoQueue = DispatchQueue(label: "com.photobooth.camera.video", qos: .userInitiated)
-    private let handler = OSAllocatedUnfairLock<(@Sendable (SourceFrame) -> Void)?>(initialState: nil)
+    /// The frame handler, boxed in a struct. A bare closure as the lock's state is re-wrapped in
+    /// a conversion thunk on every `withLock`, so the handler read once per frame grew a level
+    /// deeper each frame until the video thread ran out of stack.
+    private struct Handler {
+        var call: (@Sendable (SourceFrame) -> Void)?
+    }
+
+    private let handler = OSAllocatedUnfairLock(initialState: Handler())
     private var isConfigured = false            // sessionQueue only
     private var wantsRunning = false            // sessionQueue only: between start() and stop()
     private var observers: [NSObjectProtocol] = []
@@ -191,7 +198,7 @@ final class CameraFrameSource: NSObject, FrameSource, @unchecked Sendable {
 
 extension CameraFrameSource: AVCaptureVideoDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard let handler = handler.withLock({ $0 }),
+        guard let handler = handler.withLock({ $0.call }),
               let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
         handler(SourceFrame(image: CIImage(cvPixelBuffer: pixelBuffer), timestamp: time))
